@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HellForge.Core;
 
 namespace HellForge.LocalBackend;
 
@@ -18,9 +19,9 @@ namespace HellForge.LocalBackend;
 //   POST /Operation/Mission/SetMaxRewards, POST /Operation/Abandon: no reply fields are read.
 //   POST /Progression/inventory/consume  0xeea479dc  body {consumedItems:[{mixId, amount}]} sent as a mission ends (the
 //                                               dispatcher has no reply case for it): acknowledged, nothing taken.
-// Rewards are local rules, not Arrowhead's: XP by difficulty, success and objectives; requisition; medals for a won
-// mission; looted samples as the client reports them. Level 11 (a mod's, native/mod-loader/difficulty.c) pays half as much
-// XP and medals again as level 10. Each mission id is paid once (ProfileStore.ApplyMissionRewards). Mastery: docs/internals.md.
+// Rewards are local rules, not Arrowhead's: XP, requisition and medals by the player's Mission Rewards (MissionPayout),
+// looted samples as the client reports them. Level 11 is a mod's (native/mod-loader/difficulty.c). Each mission id is paid
+// once (ProfileStore.ApplyMissionRewards). Mastery: docs/internals.md.
 public sealed class MissionService
 {
     public const uint RequisitionMixId = 0xD7150EEC;
@@ -29,8 +30,9 @@ public sealed class MissionService
     // The "medals" reward item the live server names in its rewards (major orders, medal packages); the client turns it
     // into MedalsMixId when it adds it (game.dll 0x136efa8). Shown on the operation's reward card.
     public const uint MedalRewardMixId = 0x3584C850;
-    static readonly int[] DifficultyExperience = [100, 150, 200, 300, 400, 500, 650, 800, 1000, 1200, 1500, 2250];
-    static readonly int[] DifficultyMedals = [0, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15];
+    // The player's mission rewards (Settings > Mission Rewards); the defaults without a file.
+    public MissionRewardSource? RewardSettings { get; init; }
+    MissionRewardSettings Settings => RewardSettings?.Current ?? new MissionRewardSettings();
 
     readonly ProfileStore profile;
     readonly ConcurrentDictionary<long, int> operationDifficulty = new();
@@ -141,7 +143,7 @@ public sealed class MissionService
                 operationDifficulty[id] = level;
                 // The planet card's reward: the medals the operation's missions pay when all are won (parser 0x10558f0).
                 var missions = operation.TryGetProperty("missions", out var listed) && listed.ValueKind == JsonValueKind.Array ? listed.GetArrayLength() : 0;
-                var medals = Rewards.Medals(level) * Math.Max(1, missions);
+                var medals = Settings.OperationMedals(level, missions);
                 operations.Add((JsonNode)new JsonObject
                 {
                     ["id"] = id,
@@ -157,12 +159,12 @@ public sealed class MissionService
         var success = FindBool(body, "missionSuccess") ?? FindBool(body, "succeeded") ?? false;
         var difficulty = (int)(FindInt(body, "difficultyType") ?? (FindInt(body, "operationId") is { } op &&
             operationDifficulty.TryGetValue(op, out var known) ? known : 1));
-        var objectives = CountSucceededObjectives(body);
-        var experience = Rewards.Experience(difficulty, success, objectives);
+        var facts = new MissionFacts(difficulty, success, CountSucceededObjectives(body), (int)Math.Clamp(FindInt(body, "missionIndex") ?? 0, 0, 16), MissionFacts.ReadRows(body));
+        var settings = Settings;
+        var pay = MissionPayout.Of(settings, facts);
+        var (experience, requisition, medals) = (pay.Experience, pay.Requisition, pay.Medals);
         var looted = SumItems(body, "lootedItems");
         var heavy = SumItems(body, "heavyLootedItems");
-        var requisition = success ? Rewards.Requisition(difficulty) : 0;
-        var medals = success ? Rewards.Medals(difficulty) : 0;
         var grants = new Dictionary<uint, long>();
         foreach (var source in new[] { looted, heavy })
             foreach (var (mix, amount) in source) grants[mix] = grants.GetValueOrDefault(mix) + amount;
@@ -189,7 +191,8 @@ public sealed class MissionService
                 updates.Add((JsonNode)update);
             }
         });
-        if (!paid)
+        if (paid) RewardSettings?.Note(pay.Describe(settings, facts));
+        else
         {
             experience = 0;
             looted.Clear();
@@ -198,7 +201,7 @@ public sealed class MissionService
         return new JsonObject
         {
             ["operationId"] = FindInt(body, "operationId") ?? 0, ["missionIndex"] = FindInt(body, "missionIndex") ?? 0,
-            ["missionId"] = missionId ?? "", ["experience"] = experience, ["multipliers"] = new JsonArray(),
+            ["missionId"] = missionId ?? "", ["experience"] = experience, ["multipliers"] = paid ? pay.Multipliers(difficulty) : new JsonArray(),
             ["badges"] = new JsonArray(), ["campaignWon"] = false, ["impact"] = 0, ["othersImpactPlanet"] = 0,
             ["othersImpactCommunityTarget"] = 0, ["othersImpactPlanetEvent"] = 0, ["progressionPackageUpdates"] = updates,
             // Heavy loot is granted above, but its reply list wants {id32, rewards: [...]} per heavy item (parser 0x105e6b0;
@@ -243,11 +246,8 @@ public sealed class MissionService
 
     public static class Rewards
     {
-        public static long Experience(int difficulty, bool success, int objectives)
-        {
-            var base_ = DifficultyExperience[Math.Clamp(difficulty, 0, DifficultyExperience.Length - 1)];
-            return (success ? base_ : base_ / 2) + 50L * Math.Clamp(objectives, 0, 20);
-        }
+        // HellForge's own amounts, before any change of the player's.
+        public static long Experience(int difficulty, bool success, int objectives) => new HellForgeRewardTable().Earned(difficulty, success, objectives);
 
         // A Forge Credits pile: the live game's amounts are the server's (the client sends none), so HellForge's own: mostly 10,
         // sometimes 20, 50 or 100, the same for a pile wherever it is asked (its objectId).
@@ -266,10 +266,10 @@ public sealed class MissionService
         static uint Bucket(long pile) => (uint)(unchecked((ulong)pile * 0x9E3779B97F4A7C15UL) >> 32) % 100;
 
         // Level 11 is a mod's (native/mod-loader/difficulty.c, HfDifficulty).
-        public static long Requisition(int difficulty) => 200L * Math.Clamp(difficulty, 1, 11);
+        public static long Requisition(int difficulty) => HellForgeRewardTable.Default(difficulty).Requisition;
 
         // A won mission's medals.
-        public static long Medals(int difficulty) => DifficultyMedals[Math.Clamp(difficulty, 1, DifficultyMedals.Length - 1)];
+        public static long Medals(int difficulty) => HellForgeRewardTable.Default(difficulty).Medals;
     }
 
     static int CountSucceededObjectives(JsonElement body)

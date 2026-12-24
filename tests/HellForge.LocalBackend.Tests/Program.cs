@@ -749,6 +749,9 @@ try
     await ModChannelTests.Run(root, Check);
     results.Add(new { mode = "mod-channel", outcome = "passed" });
     Console.WriteLine("PASS mod channel: the host's rows reach joiners and late joiners, messages to all/host/peer, reconnects, caps, the lobby's end and a protocol 1 game");
+    await MissionPayoutTests.Run(root, Check);
+    results.Add(new { mode = "mission-payout", outcome = "passed" });
+    Console.WriteLine("PASS mission payout: HellForge's set amounts and the live game's sum on real reports, lost and Eradicate missions, the player's own values, the results screen's prices and multiplier");
     PickupShareTests.Run(root, Check);
     results.Add(new { mode = "pickup-share", outcome = "passed" });
     Console.WriteLine("PASS pickup share: a pickup pays every backend in the lobby once (a joiner's through the host), not players left out, not from outside the lobby; receipts survive a restart");
