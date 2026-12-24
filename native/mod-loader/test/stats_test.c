@@ -8,6 +8,8 @@
 #include "armory_diag_test.c"
 #include "armory_list_test.c"
 #include "loadout_record_test.c"
+#include "report_weapons_test.c"
+#include "mission_payout_test.c"
 #include "live_sync_test.c"
 #include "copied_projectile_fields_fixture.c"
 #include "channel_test.c"
@@ -5562,6 +5564,8 @@ int main(int argc, char** argv)
     ArmoryDiagFixture();
     ArmoryListFixture();
     LoadoutRecordFixture();
+    ReportWeaponsFixture();
+    MissionPayoutFixture();
     ShieldBlockFixture();
     RenderGuardsFixture();
     OverlayCursorFixture();

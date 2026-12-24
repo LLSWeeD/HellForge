@@ -105,6 +105,11 @@ On `dev`, since 0.5.0-beta.
 - **Editor presets keep every saved change.** Enemy family swaps in spawn compositions, the patrol and straggler
   settings and other fields HD2R Editor has no key for were left out of a preset and its change count. They are
   written under HellForge's own keys now, which HD2R Editor skips and HellForge reads back (#663).
+- **A player who joins your lobby is paid for the mission.** Only the host's game reports a finished mission, so a joiner
+  got no XP, requisition, medals, samples or weapon XP. The host's backend now tells each player in its lobby what the
+  squad did, and that player's backend works out their pay from their own Mission Rewards, with the squad's samples. Their
+  results screen shows their own rewards, not the host's. The host sends again for up to 7 days if the player does not
+  confirm.
 - **Mods' explosions and projectiles in the editor's pickers.** A mod's explosions were missing from the explosion picker
   when the game loaded its projectiles after its entities. The editor now looks again once they load. Mods' projectiles
   are in the projectile picker too, under Mods, with their names.

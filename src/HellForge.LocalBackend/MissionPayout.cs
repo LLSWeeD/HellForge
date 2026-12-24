@@ -11,7 +11,7 @@ namespace HellForge.LocalBackend;
 //   The ids are the high half of the names' MurmurHash64A, such as mission_badge_extracted_players.
 public sealed record MissionFacts(int Difficulty, bool Success, int Objectives, int MissionIndex, IReadOnlyDictionary<uint, decimal> Rows)
 {
-    const int MaxRows = 64;
+    public const int MaxRows = 64;
     const decimal MaxAmount = 1000;
 
     // The report's rows, each id once. An amount can be a fraction: an objective left partly done.
@@ -112,10 +112,12 @@ public sealed record MissionPayout(long Experience, long Requisition, long Medal
     // The Mission/end reply's "multipliers" (parser 0x1058dd0): what the results screen multiplies its rows by.
     public JsonArray Multipliers(int difficulty)
     {
-        if (Multiplier == 1) return [];
-        var effect = MultiplierEffects[Math.Clamp(difficulty, 1, MultiplierEffects.Length) - 1];
+        if (MultiplierEffect(difficulty) is not (> 0 and var effect)) return [];
         return new JsonArray((JsonNode)new JsonObject { ["id32"] = effect, ["factor"] = Multiplier, ["influenceFactor"] = Multiplier });
     }
+
+    // The effect the results screen shows the multiplier as, or 0 when nothing is multiplied.
+    public uint MultiplierEffect(int difficulty) => Multiplier == 1 ? 0 : MultiplierEffects[Math.Clamp(difficulty, 1, MultiplierEffects.Length) - 1];
 
     // GET /Mission/RewardEntries (request 0x01e7941b, parser 0x1057ea0): the medals the war table shows for each mission, and
     // the prices the results screen shows beside its rows. The client reads it once, at login; "influence" is the row's XP
