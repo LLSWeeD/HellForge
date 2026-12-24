@@ -29,6 +29,11 @@ On `dev`, since 0.5.0-beta.
   even if the copy's numeric ID changes.
 - **Item presets in the F8 editor (#610).** Save and reuse applied stat edits for individual items without replacing your
   other items' settings.
+- **Mission rewards you can set.** Settings has a new Mission Rewards section with two pages, and your missions pay by the
+  one you choose. HellForge Style Rewards pays a set amount for each difficulty, with Standard and Accelerated buttons.
+  Helldivers II Style Rewards works the pay out as the live game does: objectives, time left, extraction and outposts,
+  times the difficulty, with Real game and Accelerated buttons. Every value can be changed. HellForge style with its usual
+  values stays the default, so nothing changes until you choose ([mission-rewards.md](docs/mission-rewards.md)).
 - **Super Earth is playable.** Its seven mega cities now offer missions at every difficulty, as in the live war's
   Battle for Super Earth. Super Earth stays Super Earth's: an enemy attacks it. In All planets open the Illuminate
   attack. In Custom planets you can give Super Earth any enemy, with that enemy's subfactions and surges, like any
@@ -100,6 +105,11 @@ On `dev`, since 0.5.0-beta.
 - **Editor presets keep every saved change.** Enemy family swaps in spawn compositions, the patrol and straggler
   settings and other fields HD2R Editor has no key for were left out of a preset and its change count. They are
   written under HellForge's own keys now, which HD2R Editor skips and HellForge reads back (#663).
+- **A player who joins your lobby is paid for the mission.** Only the host's game reports a finished mission, so a joiner
+  got no XP, requisition, medals, samples or weapon XP. The host's backend now tells each player in its lobby what the
+  squad did, and that player's backend works out their pay from their own Mission Rewards, with the squad's samples. Their
+  results screen shows their own rewards, not the host's. The host sends again for up to 7 days if the player does not
+  confirm.
 - **Mods' explosions and projectiles in the editor's pickers.** A mod's explosions were missing from the explosion picker
   when the game loaded its projectiles after its entities. The editor now looks again once they load. Mods' projectiles
   are in the projectile picker too, under Mods, with their names.

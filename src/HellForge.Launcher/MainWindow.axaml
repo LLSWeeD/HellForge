@@ -604,6 +604,42 @@
                            Text="Strangers' games send yours data you cannot check: a modified game can lie about its mods, and a flaw in the game's network code could let it run code on your PC. Turn this on only if you accept that risk. It applies within a few seconds, also during a session." />
               </StackPanel>
             </Border>
+            <Border x:Name="MissionRewardsCard" Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Text="MISSION REWARDS" Classes="h2" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="What a finished mission pays. Your missions pay by the page chosen here; the other page keeps its values. A change is saved at once and applies to the next session." />
+                <TextBlock x:Name="MissionRewardsLockedText" Foreground="#FFA235" TextWrapping="Wrap" IsVisible="False" Text="Locked while a session runs: stop the session to change these." />
+                <StackPanel x:Name="MissionRewardsPanel" Spacing="8">
+                  <StackPanel Orientation="Horizontal">
+                    <Button x:Name="HellForgeRewardsTab" Classes="tab" Content="HELLFORGE STYLE REWARDS" />
+                    <Button x:Name="HelldiversRewardsTab" Classes="tab" Content="HELLDIVERS II STYLE REWARDS" />
+                  </StackPanel>
+                  <StackPanel x:Name="HellForgeRewardsPage" Spacing="10">
+                    <TextBlock Classes="muted" TextWrapping="Wrap"
+                               Text="A set amount for each difficulty. A won mission pays its whole row. A lost one pays part of the XP and nothing else." />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button x:Name="StandardRewardsButton" Classes="ghost" Content="Standard" />
+                      <Button x:Name="AcceleratedRewardsButton" Classes="ghost" Content="Accelerated" />
+                    </StackPanel>
+                    <Grid x:Name="HellForgeRewardsGrid" ColumnDefinitions="Auto,*,*,*" RowSpacing="4" ColumnSpacing="8" />
+                    <Grid x:Name="HellForgeExtrasGrid" ColumnDefinitions="*,160" RowSpacing="4" ColumnSpacing="8" />
+                  </StackPanel>
+                  <StackPanel x:Name="HelldiversRewardsPage" Spacing="10" IsVisible="False">
+                    <TextBlock Classes="muted" TextWrapping="Wrap"
+                               Text="Worked out as the live game does: everything the squad did is added up, then XP and requisition are multiplied by the difficulty. Medals depend on the difficulty and on how many missions of the operation are won. A lost mission still pays for what was done, without the medals and the time bonus." />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button x:Name="HelldiversRealRewardsButton" Classes="ghost" Content="Real game" />
+                      <Button x:Name="HelldiversAcceleratedRewardsButton" Classes="ghost" Content="Accelerated" />
+                    </StackPanel>
+                    <Grid x:Name="HelldiversPricesGrid" ColumnDefinitions="*,130,130" RowSpacing="4" ColumnSpacing="8" />
+                    <Grid x:Name="HelldiversLevelsGrid" ColumnDefinitions="Auto,*,*,*,*" RowSpacing="4" ColumnSpacing="8" Margin="0,8,0,0" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap"
+                               Text="Difficulty 11 is not in the real game, so its multiplier and medals are HellForge's own." />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
 
             <Border Classes="card">
               <StackPanel Spacing="8">

@@ -749,6 +749,12 @@ try
     await ModChannelTests.Run(root, Check);
     results.Add(new { mode = "mod-channel", outcome = "passed" });
     Console.WriteLine("PASS mod channel: the host's rows reach joiners and late joiners, messages to all/host/peer, reconnects, caps, the lobby's end and a protocol 1 game");
+    await MissionPayoutTests.Run(root, Check);
+    results.Add(new { mode = "mission-payout", outcome = "passed" });
+    Console.WriteLine("PASS mission payout: HellForge's set amounts and the live game's sum on real reports, lost and Eradicate missions, the player's own values, the results screen's prices and multiplier");
+    CoopRewardShareTests.Run(root, Check);
+    results.Add(new { mode = "coop-rewards", outcome = "passed" });
+    Console.WriteLine("PASS co-op rewards: the host's mission pays each joiner from its own settings once, with the squad's samples and its own weapon; lost frames and answers are sent again, forged or out-of-range missions pay nothing, the host's queue survives a restart");
     PickupShareTests.Run(root, Check);
     results.Add(new { mode = "pickup-share", outcome = "passed" });
     Console.WriteLine("PASS pickup share: a pickup pays every backend in the lobby once (a joiner's through the host), not players left out, not from outside the lobby; receipts survive a restart");

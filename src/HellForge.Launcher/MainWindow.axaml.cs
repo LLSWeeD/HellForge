@@ -132,6 +132,7 @@ public partial class MainWindow : Window
         // follows it.
         InitializeSandboxSettings();
         InitializeStrangers();
+        InitializeMissionRewards();
         InitializeLiveChanges();
         InitializeLuaCompatibility();
         var war = ProfileStore.LoadWar(paths);
@@ -908,6 +909,7 @@ public partial class MainWindow : Window
         if (!running) SetLiveBackend(null);
         SetModsLocked(running);
         SetWeaponLevelsLocked(running);
+        SetMissionRewardsLocked(running);
         UpdateSettingsImport();
         UpdateLanguages();
     }
