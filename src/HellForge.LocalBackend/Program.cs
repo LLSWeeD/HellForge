@@ -217,6 +217,12 @@ try
                 lock (hellforgeLog) File.AppendAllText(hellforgeLog, DateTime.UtcNow.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " " + HellForge.Core.Privacy.Scrub(message) + Environment.NewLine);
             }, new HellForgeWar.Options(CacheOnly: Environment.GetEnvironmentVariable("HELLFORGE_LINUX_NETNS") == "1")) // Linux: fetched before the namespace
         : null;
+    // --mission-pickups <file>: what a pile on the map pays (MissionPickupTable), read again as it changes
+    var pickupLog = Path.Combine(evidence, "mission-pickups.log");
+    var missionPickups = new MissionPickupSource(options.GetValueOrDefault("--mission-pickups") is { } pickupsFile ? Path.GetFullPath(pickupsFile) : null, message =>
+    {
+        lock (pickupLog) File.AppendAllText(pickupLog, DateTime.UtcNow.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " " + message + Environment.NewLine);
+    });
     var liveMods = new LiveModsHub();
     var browse = new HellForge.LocalBackend.Multiplayer.BrowseApi();
     // --planet-modifiers <file>: the player's planet modifiers (PlanetOverrides), read again as it changes; a host's
@@ -228,6 +234,7 @@ try
     });
     await using var app = LocalBackend.Create(new BackendSettings(port, evidence, mode)
     {
+        MissionPickups = missionPickups,
         StartupFixtures = startupFixtures, Profile = profile, ItemCatalog = options.GetValueOrDefault("--item-catalog"),
         FixtureOverride = options.GetValueOrDefault("--fixture-override"), CaptureMissionBodies = options.GetValueOrDefault("--capture-mission-bodies") == "true",
         WarClock = warClock, AccountKeys = accountKeys, LiveWar = liveWar, HellForgeWar = hellforgeWar, Presence = presence, RegisteredItems = registeredItems, ModWarbonds = modWarbonds, LocalAccount = steamAccount, OpenWar = openWar, WarSeed = warSeed,
