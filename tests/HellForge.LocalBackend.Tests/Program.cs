@@ -20,6 +20,11 @@ if (args is ["--profile-binding"] or ["--binding-profile"] or ["--binding-lobby"
     var bindingRoot = Path.GetFullPath(Path.Combine("artifacts", "profile-binding", Guid.NewGuid().ToString("N")));
     return ProfileBindingTests.Run(args[0], bindingRoot);
 }
+if (args is ["--hes-local"])
+{
+    var hesRoot = Path.GetFullPath(Path.Combine("artifacts", "hes-local", Guid.NewGuid().ToString("N")));
+    return HesLocalTests.Run(args[0], hesRoot);
+}
 if (args is [] or ["--reward-recovery"] or ["--d5-replay"] or ["--d5-replay", _])
 {
     var replayRoot = Path.Combine("artifacts", "local-backend-tests", Guid.NewGuid().ToString("N"));

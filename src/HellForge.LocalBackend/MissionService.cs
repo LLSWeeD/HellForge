@@ -31,6 +31,7 @@ public sealed class MissionService
 
     readonly ProfileStore profile;
     internal EconomyRules Rules { get; init; } = EconomyRules.Hmo5;
+    internal HesRulesRuntime? Hes { get; init; }
 
     readonly PickupRelay? pickups;
     readonly MissionRewardRelay? settlements;
@@ -48,7 +49,15 @@ public sealed class MissionService
         if (settlements != null) settlements.Recover = store => DeferredMastery.Recover(store, ResolveTracks);
         if (settlements != null) settlements.Store = account => LocalAccount == account ? profile : null;
         if (settlements != null) settlements.Credit = (recipient, result, updates) =>
-            LocalAccount == recipient ? result.Credit(profile, recipient, ResolveTracks(result.Packages ?? []), updates) : null;
+        {
+            if (LocalAccount != recipient) return null;
+            if (Hes == null) return result.Credit(profile, recipient, ResolveTracks(result.Packages ?? []), updates);
+            return result.Credit(profile, recipient, ResolveTracks(result.Packages ?? []), updates, null, () =>
+            {
+                var decision = Hes.ResolveForCredit(profile, result.Mission);
+                return decision.Refuse ? null : decision.Rules;
+            });
+        };
         if (pickups != null) pickups.Credit = Credit;
     }
 
@@ -67,6 +76,7 @@ public sealed class MissionService
             case "/Operation/Create": Reports?.OperationsCreated(body); break;
             case "/Operation/Mission/Start":
                 var mission = (string)answer.Reply["missionId"]!;
+                if (Hes != null) Hes.BindMission(profile, mission);
                 settlements?.Started?.Invoke(mission);
                 Reports?.MissionStarted(body, mission);
                 break;
@@ -185,7 +195,7 @@ public sealed class MissionService
     internal static (long? XP, long? R, long? Medals)? PriceRows(string? rows, int difficulty) =>
         MissionEconomy.PriceRows(rows, difficulty);
 
-    string? ReadRows(JsonElement body, bool success)
+    string? ReadRows(JsonElement body, bool success, EconomyRules rules)
     {
         if (!success || !Guid.TryParse(FindString(body,"missionId"),out var id) || id == Guid.Empty ||
             !body.TryGetProperty("participants",out var ps) || ps.ValueKind != JsonValueKind.Array || ps.GetArrayLength() is < 1 or > 4 ||
@@ -197,7 +207,7 @@ public sealed class MissionService
                 !row.TryGetProperty("amount",out var a) || a.ValueKind != JsonValueKind.Number || !a.TryGetDecimal(out var v)) continue;
             // Extraction flag, deaths, and samples are counters only.
             if (key is 1624799956L or 4184186012L or 2365423054L ) continue;
-            if (key != MissionEconomy.CivilianKilled && !Rules.Rows.ContainsKey(key))
+            if (key != MissionEconomy.CivilianKilled && !rules.Rows.ContainsKey(key))
             {
                 continue;
             }
@@ -223,10 +233,12 @@ public sealed class MissionService
         var difficulty = (int)(FindInt(body, "difficultyType") ??
             (FindInt(body, "operationId") is { } op ? profile.OperationLevel(op) : null) ?? 1);
         var objectives = CountSucceededObjectives(body);
-        var rows = ReadRows(body,success);
+        var missionId = MissionIdOf(body);
+        if (!TryResolveRules(body, missionId, out var rules, out var refused)) return refused!;
+        var rows = ReadRows(body, success, rules);
         if (MissionRows.Parse(rows, difficulty) == null) rows = null;
         var facts = new MissionEconomy.Facts(rows, difficulty, success, objectives);
-        var economy = MissionEconomy.Calculate(facts, Rules);
+        var economy = MissionEconomy.Calculate(facts, rules);
         var experience = economy.XP;
         var looted = SumItems(body, "lootedItems");
         var heavy = SumItems(body, "heavyLootedItems");
@@ -239,8 +251,6 @@ public sealed class MissionService
         if (requisition > 0) rewards.Add((JsonNode)new JsonObject { ["mixId"] = RequisitionMixId, ["amount"] = requisition });
         if (medals > 0) rewards.Add((JsonNode)new JsonObject { ["mixId"] = MedalsMixId, ["amount"] = medals });
         // A retried end (its reply was lost) is answered with nothing earned: the first one paid.
-        var missionId = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("missionId", out var field) &&
-            field.ValueKind == JsonValueKind.String ? field.GetString() : null;
         // Only Start's canonical spelling is also a relay receipt key.
         var identified = Guid.TryParseExact(missionId, "D", out var key) && key != Guid.Empty && key.ToString("D") == missionId;
         var player = LocalParticipant(body);
@@ -287,6 +297,42 @@ public sealed class MissionService
             ["repeatingPlayer"] = false
         };
     }
+
+    static string? MissionIdOf(JsonElement body) =>
+        body.ValueKind == JsonValueKind.Object && body.TryGetProperty("missionId", out var field) &&
+        field.ValueKind == JsonValueKind.String ? field.GetString() : null;
+
+    bool TryResolveRules(JsonElement body, string? missionId, out EconomyRules rules, out JsonObject? refused)
+    {
+        rules = Rules;
+        refused = null;
+        if (Hes == null) return true;
+        var decision = Hes.Resolve(profile, missionId);
+        if (!decision.Refuse) { rules = decision.Rules; return true; }
+        refused = RefusedEnd(body, missionId);
+        return false;
+    }
+
+    // No rule payout happens without a usable snapshot bound at Start (or at the guest's first credit).
+    JsonObject RefusedEnd(JsonElement body, string? missionId) => new()
+    {
+        ["operationId"] = FindInt(body, "operationId") ?? 0,
+        ["missionIndex"] = FindInt(body, "missionIndex") ?? 0,
+        ["missionId"] = missionId ?? "",
+        ["experience"] = 0L,
+        ["multipliers"] = new JsonArray(),
+        ["badges"] = new JsonArray(),
+        ["campaignWon"] = false,
+        ["impact"] = 0,
+        ["othersImpactPlanet"] = 0,
+        ["othersImpactCommunityTarget"] = 0,
+        ["othersImpactPlanetEvent"] = 0,
+        ["progressionPackageUpdates"] = new JsonArray(),
+        ["lootedItemRewards"] = new JsonArray(),
+        ["lootedHeavyItemRewards"] = new JsonArray(),
+        ["rewards"] = new JsonArray(),
+        ["repeatingPlayer"] = false,
+    };
 
     void AppendGuestUpdates(MissionRewardOutbox.Delivery[] deliveries, JsonArray updates)
     {

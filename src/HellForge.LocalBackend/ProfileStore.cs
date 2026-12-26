@@ -158,7 +158,7 @@ public sealed class ProfileStore : IDisposable
         if (section != "progression" || profile[section] is not JsonObject progression ||
             !(progression.ContainsKey(OperationLevels) || progression.ContainsKey(ModPackages.Section) || progression.ContainsKey(MissionRewardOutbox.Pending) ||
               progression.ContainsKey(DeferredMastery.Section) || progression.ContainsKey(MissionRewardOutbox.Receipts) ||
-              progression.ContainsKey(CoopProfileIdentity.Section))) return profile[section];
+              progression.ContainsKey(CoopProfileIdentity.Section) || progression.ContainsKey(HesRulesRuntime.Section))) return profile[section];
         var served = (JsonObject)progression.DeepClone();
         served.Remove(OperationLevels);
         served.Remove(ModPackages.Section);
@@ -166,6 +166,7 @@ public sealed class ProfileStore : IDisposable
         served.Remove(MissionRewardOutbox.Pending);
         served.Remove(MissionRewardOutbox.Receipts);
         served.Remove(CoopProfileIdentity.Section);
+        served.Remove(HesRulesRuntime.Section);
         return served;
     }
 

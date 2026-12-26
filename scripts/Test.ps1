@@ -22,6 +22,13 @@ try {
         $bindingOutput | Write-Output
         if ($bindingExit -ne 0) { throw 'Profile binding checks failed.' }
     }
+    $hesOutput = dotnet run --project tests/HellForge.LocalBackend.Tests --no-build -- --hes-local
+    $hesExit = $LASTEXITCODE
+    $hesOutput | Write-Output
+    if ($hesExit -ne 0) { throw 'Local HES checks failed.' }
+    if (@($hesOutput | Where-Object { $_ -match '^PASS HES local tests \(' }).Count -ne 1) {
+        throw 'Missing or repeated HES local test result.'
+    }
 
     # NTFS junctions need no symbolic-link privilege. Keep all fixtures in artifacts.
     $fixtureRoot = Join-Path $projectRoot ('artifacts/path-tests/' + [guid]::NewGuid().ToString('N'))

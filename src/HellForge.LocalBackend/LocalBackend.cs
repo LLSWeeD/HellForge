@@ -127,7 +127,9 @@ public static partial class LocalBackend
     // "reverse" serves an array source back to front: the warbond list (/SeasonPass) was read from the client's memory,
     // which holds it oldest first, and served so the game listed it oldest first, Helldivers Mobilize at the top, where
     // the live game lists the newest first.
-    public static Dictionary<string, JsonElement> LoadStartupFixtures()
+    public static Dictionary<string, JsonElement> LoadStartupFixtures() => LoadStartupFixtures(EconomyRules.Hmo5);
+
+    static Dictionary<string, JsonElement> LoadStartupFixtures(EconomyRules rules)
     {
         using var document = LoadResource("startup-fixtures.json");
         var fixtures = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -147,7 +149,7 @@ public static partial class LocalBackend
             if (path == "/Configuration/GameClient") body = IdleKick.TurnOff(body);
             fixtures.Add(path, body);
         }
-        using var prices = JsonDocument.Parse(MissionService.EconomyEntries());
+        using var prices = JsonDocument.Parse(MissionService.EconomyEntries(rules));
         fixtures["/Mission/RewardEntries"] = prices.RootElement.Clone();
         return fixtures;
     }
@@ -155,13 +157,16 @@ public static partial class LocalBackend
     public static WebApplication Create(BackendSettings settings)
     {
         CheckSettings(settings);
-        var fixtures = Fixtures(settings);
         var (hellforgeWar, liveWar) = Wars(settings);
         var profile = settings.Profile;
         if (settings.StartupFixtures) profile ??= ProfileStore.Open(null);
+        // Opt-in local rules are compiled and saved once before the first RewardEntries fixture is built.
+        var (hes, effectiveRules) = LocalRules(profile, settings.StartupFixtures);
+        var fixtures = Fixtures(settings, effectiveRules);
         var missions = profile != null ? new MissionService(profile, settings.Pickups, settings.Settlements)
         {
-            Registered = settings.RegisteredItems, LocalAccount = settings.LocalAccount, Reports = hellforgeWar
+            Registered = settings.RegisteredItems, LocalAccount = settings.LocalAccount, Reports = hellforgeWar,
+            Rules = effectiveRules, Hes = hes
         } : null;
         // Friends' lobbies and profiles for the social tab, filled by multiplayer when a caller supplies it.
         var presence = settings.Presence ?? new FriendPresence();
@@ -224,6 +229,14 @@ public static partial class LocalBackend
         return app;
     }
 
+    static (HesRulesRuntime? Hes, EconomyRules Rules) LocalRules(ProfileStore? profile, bool startupFixtures)
+    {
+        var hes = profile != null && startupFixtures
+            ? HesRulesRuntime.Open(profile, Environment.GetEnvironmentVariable("HELLFORGE_HES_RULES"), out _)
+            : null;
+        return (hes, hes?.EffectiveRules ?? EconomyRules.Hmo5);
+    }
+
     // --war open: the all-planets war (OpenWar) replaces the live war; the HellForge war does too.
     static (HellForgeWar? HellForge, IServedWar? Served) Wars(BackendSettings settings) =>
         settings.OpenWar ? (null, null) : (settings.HellForgeWar, (IServedWar?)settings.HellForgeWar ?? settings.LiveWar);
@@ -268,9 +281,9 @@ public static partial class LocalBackend
 
     // The startup bodies: the embedded fixtures, with a development catalogue or override in their place, and the
     // all-planets war's Status.
-    static Dictionary<string, JsonElement> Fixtures(BackendSettings settings)
+    static Dictionary<string, JsonElement> Fixtures(BackendSettings settings, EconomyRules rules)
     {
-        var fixtures = settings.StartupFixtures ? LoadStartupFixtures() : new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var fixtures = settings.StartupFixtures ? LoadStartupFixtures(rules) : new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         if (settings.ItemCatalog != null)
         {
             if (!settings.StartupFixtures) throw new ArgumentException("An item catalogue requires startup fixtures.");
@@ -289,7 +302,7 @@ public static partial class LocalBackend
             fixtures[$"/WarSeason/{LiveWar.WarId}/Status"] = OpenWar.Status(fixtures[$"/WarSeason/{LiveWar.WarId}/warinfo"], fixtures[$"/WarSeason/{LiveWar.WarId}/Status"], seed: settings.WarSeed,
                 dealSubfactions: settings.DealSubfactions, dealSeaf: settings.DealSeaf);
         }
-        using var prices = JsonDocument.Parse(MissionService.EconomyEntries());
+        using var prices = JsonDocument.Parse(MissionService.EconomyEntries(rules));
         fixtures["/Mission/RewardEntries"] = prices.RootElement.Clone();
         return fixtures;
     }

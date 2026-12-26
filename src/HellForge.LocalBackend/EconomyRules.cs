@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace HellForge.LocalBackend;
 
-internal sealed record EconomyRules
+internal sealed partial record EconomyRules
 {
     internal static EconomyRules Hmo5 { get; } = new();
     internal ImmutableDictionary<long, (int X, int R, int D, int M)> Rows { get; init; }
