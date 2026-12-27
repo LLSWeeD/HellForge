@@ -43,6 +43,11 @@ public sealed class MissionRewardRelay
     internal Action<ProfileStore>? Recover;
     internal Func<ulong, ProfileStore?>? Store;
     internal Func<ulong, ulong, bool>? Eligible;
+    // A Steam friend's undelivered payout is kept for 30 days, anyone else's for an hour: long enough to come back after a
+    // lost connection, and players met once don't pile up in the host's profile.
+    internal Func<ulong, bool>? IsFriend;
+    static readonly TimeSpan KeptForFriend = TimeSpan.FromDays(30), KeptForOthers = TimeSpan.FromHours(1);
+    DateTime KeptUntil(ulong guest) => DateTime.UtcNow + (IsFriend?.Invoke(guest) == false ? KeptForOthers : KeptForFriend);
     internal record Display(ulong Account, WeaponMastery.Earned Weapon);
     internal Func<MissionRewardOutbox.Delivery[], List<Display>>? Paid;
     internal Func<string, ulong, string?>? RecipientProfile;
@@ -64,7 +69,6 @@ public sealed class MissionRewardRelay
         var result = new Result(mission, difficulty, success, Math.Min(objectives, 20),
             grants.GetValueOrDefault(Result.CommonId), grants.GetValueOrDefault(Result.RareId), grants.GetValueOrDefault(Result.SuperId), Rows: rows);
         if (!roster.ContainsKey(host) || !result.Valid) return [];
-        var until = DateTime.UtcNow.AddDays(30);
         var deliveries = new List<MissionRewardOutbox.Delivery>();
         foreach (var (id, player) in roster)
         {
@@ -72,7 +76,7 @@ public sealed class MissionRewardRelay
             var packages = MissionService.ReportedPackages(player).Distinct().Take(MissionService.MaxPackageUpdates).ToArray();
             var recipientProfileId = RecipientProfile?.Invoke(mission, id);
             if (!CoopProfileIdentity.ValidId(recipientProfileId)) recipientProfileId = null;
-            deliveries.Add(new(host, id, result with { Packages = packages }, until, recipientProfileId));
+            deliveries.Add(new(host, id, result with { Packages = packages }, KeptUntil(id), recipientProfileId));
         }
         return deliveries.ToArray();
     }
