@@ -31,6 +31,10 @@ On `dev`, since 0.5.0-beta.
   other items' settings.
 - **Friends in your lobby are paid for the mission.** When the host finishes a mission, each friend's own profile gets XP,
   medals, requisition, samples and weapon XP. A friend who was cut off as the mission ended is paid once they join again.
+- **Missions pay as the live game does.** XP and requisition come from what the squad did: objectives, outposts, time left
+  and Helldivers extracted, times the difficulty. Medals grow with each mission of an operation. Each civilian or SEAF
+  soldier killed costs 25 requisition, which the game shows, and a mission's requisition never goes below 0. A lost mission
+  pays for what was done, without medals.
 - **Super Earth is playable.** Its seven mega cities now offer missions at every difficulty, as in the live war's
   Battle for Super Earth. Super Earth stays Super Earth's: an enemy attacks it. In All planets open the Illuminate
   attack. In Custom planets you can give Super Earth any enemy, with that enemy's subfactions and surges, like any
