@@ -236,8 +236,10 @@ static class MissionRewardShareTests
                 check(log.Count(line => line.Contains("Mission reward", StringComparison.Ordinal) &&
                     line.EndsWith(": credited", StringComparison.Ordinal)) == 1, "Expected one guest credit.");
                 CheckDelivery(guest, guestExpected, check);
-                network.Strangers.Add(Host);
-                guest.Settlements.FromPeer(Host, Packet(Guid.NewGuid().ToString(), profileId: guest.Store.ProfileId));
+                // a host this player is not in the lobby of, a Steam friend or not
+                guest.Settlements.FromPeer(Guest + 1, Packet(Guid.NewGuid().ToString(), sender: Guest + 1, profileId: guest.Store.ProfileId));
+                network.Strangers.Add(Guest + 1);
+                guest.Settlements.FromPeer(Guest + 1, Packet(Guid.NewGuid().ToString(), sender: Guest + 1, profileId: guest.Store.ProfileId));
                 check(Read(guest.Store) == guestExpected, "An unrelated public host changed the profile.");
             }
             Console.WriteLine($"Mission/end: host {Read(host.Store)}, guest {live}");
