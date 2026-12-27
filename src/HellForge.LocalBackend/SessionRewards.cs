@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using HellForge.Core;
 
@@ -16,12 +15,7 @@ public sealed record SessionRewards(RewardTable Table, Action<string> Log)
     // settingsFile: the player's (--mission-rewards). modsFile: what the session's mods set (--mod-rewards, from mods-stage).
     public static SessionRewards Open(string? settingsFile, string? modsFile, string evidence)
     {
-        var gate = new object();
-        var path = Path.Combine(evidence, LogName);
-        void Log(string message)
-        {
-            lock (gate) File.AppendAllText(path, DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " " + message + Environment.NewLine);
-        }
+        Action<string> Log = new EvidenceLog(Path.Combine(evidence, LogName)).Write;
         var settings = MissionRewardSettings.Load(settingsFile, Log);
         var mods = ModRewards.Merged.None;
         try { mods = ModRewards.ReadSession(modsFile); }

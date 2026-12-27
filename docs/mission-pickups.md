@@ -61,4 +61,4 @@ in the order of the boxes. Deleting it goes back to the default page and HellFor
 ```
 
 When a pile pays, the backend writes the amount and which machine's settings it used to `mission-pickups.log` in the
-session's evidence folder.
+session's evidence folder. A line that cannot be written never stops the reward: the next one says how many are missing.
