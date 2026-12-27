@@ -4,6 +4,8 @@ using HellForge.Core;
 
 namespace HellForge.LocalBackend.Multiplayer;
 
+// Paid by lobby, not by Steam friendship: whoever may play in the lobby (Play with strangers, StrangerGate) is paid, and a
+// joiner takes results from the host of the lobby it joined only.
 public sealed class MissionRewardShare
 {
     // v3/v4/hmo2 carry the recipient profile ID; old v1/hmo1/v2 frames are refused without it.
@@ -30,6 +32,7 @@ public sealed class MissionRewardShare
         if (live != null) relay.PaidHere = paid => _ = OwnResults.ShowAsync(live, paid, log);
         (this.transport, this.lobby, this.relay, this.log) = (transport, lobby, relay, log);
         relay.Eligible = Eligible;
+        relay.IsFriend = transport.IsFriend;
         relay.Paid = Send;
         relay.RecipientProfile = RecipientProfileFor;
         relay.Started = OnMissionStarted;
@@ -72,7 +75,7 @@ public sealed class MissionRewardShare
         if (active == null || joined.Length != 0) return;
         foreach (var guest in hosted)
         {
-            if (guest == transport.LocalId || !transport.IsFriend(guest)) continue;
+            if (guest == transport.LocalId) continue;
             var state = peers.TryGetValue(guest, out var found) ? found : null;
             active.Guests.TryAdd(guest, new RosterMember(ConfirmedProfile(state), state?.Membership ?? 0));
         }
@@ -110,12 +113,11 @@ public sealed class MissionRewardShare
     }
 
     bool IsCurrentLobbyPeer(ulong peer) =>
-        peer != 0 && peer != transport.LocalId && transport.IsFriend(peer) &&
+        peer != 0 && peer != transport.LocalId &&
         (lobby.InHostedLobby(peer) || lobby.HostsJoinedLobby(peer));
 
-    ulong[] PeersNow() =>
-        [.. lobby.Peers().Where(peer => peer != transport.LocalId && transport.IsFriend(peer))];
-    ulong[] HostedFriendsNow() => [.. lobby.HostedFriends().Where(peer => peer != transport.LocalId && transport.IsFriend(peer))];
+    ulong[] PeersNow() => [.. lobby.Peers().Where(peer => peer != transport.LocalId)];
+    ulong[] HostedFriendsNow() => [.. lobby.HostedFriends().Where(peer => peer != transport.LocalId)];
     ulong[] JoinedHostsNow() => [.. lobby.JoinedHosts()];
 
     string? LocalProfileId()
@@ -215,7 +217,7 @@ public sealed class MissionRewardShare
     }
 
     bool CanHost(ulong host, ulong guest) =>
-        host == transport.LocalId && transport.IsFriend(guest) && lobby.JoinedHosts().Count == 0;
+        host == transport.LocalId && guest != host && lobby.JoinedHosts().Count == 0;
 
     bool Eligible(ulong host, ulong guest) => CanHost(host, guest) && lobby.InHostedLobby(guest);
 
@@ -227,7 +229,7 @@ public sealed class MissionRewardShare
     void ReplayDisplay(ulong peer, string mission)
     {
         if (Volatile.Read(ref lastDisplay) is { } saved && saved.Host == peer && saved.Mission == mission &&
-            transport.IsFriend(peer) && lobby.HostsJoinedLobby(peer))
+            lobby.HostsJoinedLobby(peer))
             Deliver(peer, saved.Bytes);
     }
 
@@ -403,7 +405,7 @@ public sealed class MissionRewardShare
     void Acknowledge(ulong peer, Frame frame)
     {
         if (frame.Count != 2 || frame.Bytes(0).Length != 36 || !CoopProfileIdentity.ValidId(frame.Text(1)) ||
-            !transport.IsFriend(peer) || !lobby.InHostedLobby(peer)) return;
+            !lobby.InHostedLobby(peer)) return;
         var mission = frame.Text(0);
         var profileId = frame.Text(1);
         var store = relay.Store?.Invoke(transport.LocalId);
@@ -505,7 +507,7 @@ public sealed class MissionRewardShare
 
     void Receive(ulong peer, Frame frame)
     {
-        if (peer == transport.LocalId || !transport.IsFriend(peer) || !lobby.HostsJoinedLobby(peer) ||
+        if (peer == transport.LocalId || !lobby.HostsJoinedLobby(peer) ||
             InvalidPayload(frame) ||
             frame.Text(0) != peer.ToString(CultureInfo.InvariantCulture) ||
             frame.Text(1) != transport.LocalId.ToString(CultureInfo.InvariantCulture)) return;

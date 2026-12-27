@@ -29,8 +29,9 @@ On `dev`, since 0.5.0-beta.
   even if the copy's numeric ID changes.
 - **Item presets in the F8 editor (#610).** Save and reuse applied stat edits for individual items without replacing your
   other items' settings.
-- **Friends in your lobby are paid for the mission.** When the host finishes a mission, each friend's own profile gets XP,
-  medals, requisition, samples and weapon XP. A friend who was cut off as the mission ended is paid once they join again.
+- **Everyone in your lobby is paid for the mission.** When the host finishes a mission, each player's own profile gets XP,
+  medals, requisition, samples and weapon XP. A player who was cut off as the mission ended is paid once they join again:
+  a Steam friend within 30 days, anyone else within an hour.
 - **Missions pay as the live game does.** XP and requisition come from what the squad did: objectives, outposts, time left
   and Helldivers extracted, times the difficulty. Medals grow with each mission of an operation. Each civilian or SEAF
   soldier killed costs 25 requisition, which the game shows, and a mission's requisition never goes below 0. A lost mission
@@ -41,7 +42,7 @@ On `dev`, since 0.5.0-beta.
 - **Mission rewards you can set.** Settings has a new Mission Rewards section. Default Helldivers II Rewards pays what the
   live game pays, and mods can change it. Custom Helldivers II Rewards pays your own XP, requisition and medals, with a
   multiplier for each difficulty ([mission-rewards.md](docs/mission-rewards.md)).
-- **Friends see their own rewards on the results screen.** After a mission in your lobby each player's game shows what that
+- **Everyone sees their own rewards on the results screen.** After a mission in your lobby each player's game shows what that
   player earned, not the host's numbers.
 - **Super Earth is playable.** Its seven mega cities now offer missions at every difficulty, as in the live war's
   Battle for Super Earth. Super Earth stays Super Earth's: an enemy attacks it. In All planets open the Illuminate

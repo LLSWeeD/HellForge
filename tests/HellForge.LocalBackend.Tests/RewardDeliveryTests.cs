@@ -28,14 +28,22 @@ static class RewardDeliveryTests
         host.Missions.Handle("/Operation/Mission/end", body);
     }
 
+    // Steam friends, then players who are not: whoever is in the lobby is paid the same way.
     public static void Run(string root, Action<bool, string> check)
+    {
+        Run(Path.Combine(root, "friends"), friends: true, check);
+        Run(Path.Combine(root, "not-friends"), friends: false, check);
+    }
+
+    static void Run(string root, bool friends, Action<bool, string> check)
     {
         var log = new ConcurrentQueue<string>();
         var network = new InMemoryNetwork();
+        if (!friends) network.Strangers.UnionWith([Host, Guest, Other]);
         using var host = new Machine(network, Host, log, Path.Combine(root, "retry-host"));
         using var guest = new Machine(network, Guest, log, Path.Combine(root, "retry-guest"));
         using var other = new Machine(network, Other, log, Path.Combine(root, "retry-other"));
-        host.Lobby.FromLocal(MultiplayerTests.Create("create", Host));
+        host.Lobby.FromLocal(PrivacyTests.Create("create", Host, friends ? null : "0")); // Friends only, or Public
         check(host.Inbox.TryTake(out var created, TimeSpan.FromSeconds(5)), "No retry lobby.");
         void Join(Machine m, ulong id, string op)
         {
@@ -75,14 +83,17 @@ static class RewardDeliveryTests
         CheckRoster(host, guest, other, xp + 2250, otherXP, check);
         check(received == 4 && acknowledgements == 2, "Unexpected retry count.");
         check(PickupShareTests.Eventually(() => Pending(host) == 0), "Loss receipts still pending.");
-        CheckWrites(host, guest, other, log, check);
-        Console.WriteLine("PASS lost result, leave and rejoin, lost acknowledgement, two guests, roster checks and defeat");
+        CheckWrites(host, guest, other, friends, log, check);
+        medals = guest.Held(MedalsMixId);
+        host.PickUp(mission, MedalsActivity, 5, Host, Guest);
+        check(PickupShareTests.Eventually(() => guest.Held(MedalsMixId) > medals), "A pickup did not reach the guest.");
+        Console.WriteLine($"PASS {(friends ? "Steam friends" : "players who are not Steam friends")}: lost result, leave and rejoin, lost acknowledgement, two guests, roster checks and defeat");
     }
 
     static int Pending(Machine host) =>
         host.Store.Current()["progression"]!["coopRewardOutboxV1"]?.AsObject().Count ?? 0;
 
-    static void CheckWrites(Machine host, Machine guest, Machine other, ConcurrentQueue<string> log, Action<bool, string> check)
+    static void CheckWrites(Machine host, Machine guest, Machine other, bool friends, ConcurrentQueue<string> log, Action<bool, string> check)
     {
         var before = (XP(host), XP(guest), XP(other));
         var mission = StartMission(host);
@@ -108,17 +119,22 @@ static class RewardDeliveryTests
         host.Settlements.Retry(DateTime.UtcNow.AddMinutes(2));
         check(PickupShareTests.Eventually(() => Pending(host) == 0) && XP(guest) == before.Item2 + 75 &&
             XP(other) == before.Item3 + 75 && XP(host) == before.Item1 + 75, "Retry after write failure.");
-        CheckExpiry(host, guest, check);
+        CheckExpiry(host, guest, friends, check);
         Console.WriteLine("PASS failed host and guest saves, per-guest acknowledgement, expiry");
     }
 
-    static void CheckExpiry(Machine host, Machine guest, Action<bool, string> check)
+    static void CheckExpiry(Machine host, Machine guest, bool friends, Action<bool, string> check)
     {
         var xp = XP(guest);
         var dropped = 0;
         guest.Drop = frame => frame.Type == MissionRewardShare.FrameType && Interlocked.Increment(ref dropped) > 0;
         End(host, StartMission(host), false, Host, Guest);
         check(PickupShareTests.Eventually(() => Volatile.Read(ref dropped) == 1) && Pending(host) == 1, "Missing pending result.");
+        host.Settlements.Retry(DateTime.UtcNow.AddMinutes(58));
+        check(Pending(host) == 1, "An undelivered result was dropped within the hour.");
+        host.Settlements.Retry(DateTime.UtcNow.AddMinutes(62));
+        check(Pending(host) == (friends ? 1 : 0), "An undelivered result is kept for 30 days for a Steam friend, for an hour for anyone else.");
+        check(PickupShareTests.Eventually(() => Volatile.Read(ref dropped) == (friends ? 3 : 2)), "A result was not sent again.");
         guest.Drop = null;
         host.Settlements.Retry(DateTime.UtcNow.AddDays(31));
         check(Pending(host) == 0 && XP(guest) == xp, "An expired reward was retained or paid.");
