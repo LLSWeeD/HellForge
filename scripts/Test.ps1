@@ -11,7 +11,7 @@ try {
     $backendExit = $LASTEXITCODE
     $backendOutput | Write-Output
     if ($backendExit -ne 0) { throw 'Local backend checks failed.' }
-    if (@($backendOutput | Where-Object { $_ -ceq 'PASS D5 replay solo=3 duo=3 totals=1306/6369/18' }).Count -ne 1) {
+    if (@($backendOutput | Where-Object { $_ -ceq 'PASS D5 replay solo=3 duo=3 totals=1349/6586/18' }).Count -ne 1) {
         throw 'Missing or repeated D5 replay result.'
     }
     if ($env:HELLFORGE_TEST_CATALOGUE -and
