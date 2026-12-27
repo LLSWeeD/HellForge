@@ -30,7 +30,7 @@ static class OwnResultsTests
         writer.WriteLine($"hello\t{LiveEditServer.Protocol}\t{StatsSchema.Current.Build}\t{StatsSchema.Fingerprint}");
         check(PickupShareTests.Eventually(() => server.Connected), "The game did not connect.");
         using var host = new PickupShareTests.Machine(network, Host, log, Path.Combine(root, "own-results-host"));
-        using var guest = new PickupShareTests.Machine(network, Guest, log, Path.Combine(root, "own-results-guest"), rewards: new(table, _ => { }), live: server);
+        using var guest = new PickupShareTests.Machine(network, Guest, log, Path.Combine(root, "own-results-guest"), rewards: new(table, EvidenceLogTests.Unwritable(root, "own-results.log").Write), live: server);
         host.Lobby.FromLocal(MultiplayerTests.Create("create", Host));
         check(host.Inbox.TryTake(out var created, TimeSpan.FromSeconds(5)), "No lobby.");
         guest.Lobby.FromLocal(MultiplayerTests.Join("join", Guest, created!.Text(4)));
@@ -64,7 +64,7 @@ static class OwnResultsTests
         var second = End(1, false);
         told = Told();
         check(string.Join(' ', told[2..8]) == $"{second} 1000 2000 0 0 1", "The guest's game was told " + string.Join('|', told));
-        check(PickupShareTests.Eventually(() => log.Count(line => line.EndsWith("the game shows this player's own.", StringComparison.Ordinal)) == 2), "The log does not say whose numbers are shown.");
+        check(PickupShareTests.Eventually(() => log.Count(line => line.EndsWith("the game received this player's own; modloader.log says which are shown.", StringComparison.Ordinal)) == 2), "The log does not say that the game has the numbers.");
         // the host tells nothing of its own: only the guest has a line, and a delivery sent again pays and tells nothing
         guest.Settlements.Retry(DateTime.UtcNow.AddMinutes(1));
         host.Settlements.Retry(DateTime.UtcNow.AddMinutes(1));
