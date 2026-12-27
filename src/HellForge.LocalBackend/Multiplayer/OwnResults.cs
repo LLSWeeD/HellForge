@@ -13,6 +13,7 @@ static class OwnResults
         var effect = MissionService.Effect(difficulty, pay);
         var shown = await live.PayoutAsync(mission, pay.XP, pay.Requisition, pay.Medals, effect, effect == 0 ? 1 : pay.Factor,
             [.. weapons.Select(weapon => (weapon.Package, weapon.Level, (long)weapon.Progress))]);
-        log(shown.Ok ? $"Mission reward {mission}: the game shows this player's own." : $"Mission reward {mission}: the game shows the host's: {shown.Detail}.");
+        // Received is not shown: the results screen waits 3 s for the line, and one that comes later is accepted too.
+        log(shown.Ok ? $"Mission reward {mission}: the game received this player's own; modloader.log says which are shown." : $"Mission reward {mission}: the game shows the host's: {shown.Detail}.");
     }
 }

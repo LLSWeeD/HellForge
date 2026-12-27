@@ -136,6 +136,8 @@ So once a joiner's backend has paid, it tells its own game what its player earne
 - **Waiting.** A result that comes before the line waits for it, for up to 3 seconds. The results screen waits up to 10
   seconds for a result by itself.
 - **No line.** The host's numbers are shown, and the joiner's profile still has its own.
+- **Which were shown.** The joiner's `modloader.log` says it, in its "mission rewards:" lines. `multiplayer.log` says only
+  that the game received the numbers, which a line that came too late does too.
 - **Leaving.** A joiner who leaves during the wait gets neither: the held result is dropped without touching the game's
   memory, once the session it belongs to is gone.
 
