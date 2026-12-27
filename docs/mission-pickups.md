@@ -44,9 +44,12 @@ or requisition than that.
 
 ## In co-op
 
-The HellForge of the player who picks a pile up answers the game with its own amount for every player named. Each
-other player's HellForge then pays that player's profile from its own settings, so players with different amounts keep
-different totals.
+Each player is paid, and shown, their own amounts, whoever picks the pile up. Every player's HellForge tells the lobby
+its amounts, and tells it again when you change one.
+
+A friend with an older HellForge does not send theirs. Their profile is still paid from their own settings, but their
+game shows the amount of the player who picked the pile up. The same happens to a pile picked up in the first seconds
+after a friend joins.
 
 ## The file
 

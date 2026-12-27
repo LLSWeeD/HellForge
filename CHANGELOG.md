@@ -51,6 +51,8 @@ On `dev`, since 0.5.0-beta.
   requisition pays. Default Pickups pays HellForge's own amounts, and mods can change them with the `pickups` part of
   `hellforge-rewards.json`. Custom Pickups pays your own. How often each amount comes stays as it is
   ([mission-pickups.md](docs/mission-pickups.md)).
+- **Friends see their own pickup amounts.** When anyone in the lobby picks a pile up, each player's game shows the amount
+  that player is paid, not the amount of the one who picked it up.
 - **Mods can add boosters (SDK 21).** `add_booster` puts a booster of the mod's own in the loadout's booster picker,
   with its own name, description and icon. Its effect is the mod's code (`booster_active` says when the mission has it)
   or its base booster's. All mods share 10 boosters. `examples/mods/booster-example` adds two
