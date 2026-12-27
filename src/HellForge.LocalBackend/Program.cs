@@ -221,11 +221,8 @@ try
     // --mission-rewards <file>: the player's mission rewards; --mod-rewards <file>: the values the session's mods set
     var missionRewards = SessionRewards.Open(options.GetValueOrDefault("--mission-rewards"), options.GetValueOrDefault("--mod-rewards"), evidence);
     // --mission-pickups <file>: the player's amounts for a pile on the map (MissionPickupSource), read again as it changes
-    var pickupLog = Path.Combine(evidence, "mission-pickups.log");
-    var missionPickups = new MissionPickupSource(options.GetValueOrDefault("--mission-pickups") is { } pickupsFile ? Path.GetFullPath(pickupsFile) : null, message =>
-    {
-        lock (pickupLog) File.AppendAllText(pickupLog, DateTime.UtcNow.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " " + message + Environment.NewLine);
-    }, missionRewards.Mods);
+    var missionPickups = new MissionPickupSource(options.GetValueOrDefault("--mission-pickups") is { } pickupsFile ? Path.GetFullPath(pickupsFile) : null,
+        new EvidenceLog(Path.Combine(evidence, "mission-pickups.log")).Write, missionRewards.Mods);
     var liveMods = new LiveModsHub();
     var browse = new HellForge.LocalBackend.Multiplayer.BrowseApi();
     // --planet-modifiers <file>: the player's planet modifiers (PlanetOverrides), read again as it changes; a host's
