@@ -127,3 +127,4 @@ friend's results screen may show the host's numbers, but their profile gets thei
 ## See what a mission paid
 
 Each session's `backend/mission-rewards.log` says whose values count, then what each mission paid.
+A line that cannot be written never stops the reward: the next one says how many are missing.
