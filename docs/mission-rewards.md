@@ -90,7 +90,8 @@ itself. The others are what players recorded from the live game.
 ## In co-op
 
 Each player's own PC pays them, by their own values: the host's settings and mods never change what a friend earns. A
-friend's results screen may show the host's numbers, but their profile gets their own.
+friend's results screen may show the host's numbers, but their profile gets their own. Players who are not Steam friends
+are paid the same way.
 
 ## See what a mission paid
 
