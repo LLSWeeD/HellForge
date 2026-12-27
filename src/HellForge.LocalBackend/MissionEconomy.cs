@@ -13,14 +13,22 @@ internal static class MissionEconomy
     internal static Payout Calculate(Facts facts, EconomyRules rules)
     {
         var (rows, difficulty, success, objectives) = facts;
-        var prices = success ? PriceRows(rows, difficulty, rules) : null;
+        if (!success) return Lost(rows, difficulty, objectives, rules);
+        var prices = PriceRows(rows, difficulty, rules);
         return new Payout(
             prices?.XP ?? Experience(difficulty, success, objectives, rules),
-            prices?.R ?? (success ? Requisition(difficulty, rules) : 0),
-            prices?.Medals ?? (success ? Medals(difficulty, rules) : 0),
+            prices?.R ?? Requisition(difficulty, rules),
+            prices?.Medals ?? Medals(difficulty, rules),
             prices?.XP != null, prices?.Medals != null,
             prices?.XP != null ? rules.Factors[difficulty] : 1m);
     }
+
+    // A lost mission pays for what the squad did, as the live game does, and no medals: a report that lists nothing done pays
+    // nothing. Without a usable report it pays the fallback's share.
+    static Payout Lost(string? rows, int difficulty, int objectives, EconomyRules rules) =>
+        MissionRows.Parse(rows, difficulty, success: false) is { } done
+            ? new(Scale(Experience(done, rules), difficulty, rules), Scale(Requisition(done, difficulty, rules), difficulty, rules), 0, true, false, rules.Factors[difficulty])
+            : new(Experience(difficulty, false, objectives, rules), 0, 0, false, false, 1m);
 
     internal static IEnumerable<(long Id, int XP, int R, int Medals)> Entries() =>
         Entries(EconomyRules.Hmo5);
@@ -32,6 +40,8 @@ internal static class MissionEconomy
             var rule = rules.Rows[id];
             yield return (id, rule.X, rule.R, rule.M);
         }
+        // The game shows the penalty, in the mission and on the results screen, only for a price below zero.
+        if (rules.CivilianPenalty > 0) yield return (CivilianKilled, 0, -rules.CivilianPenalty, 0);
     }
 
     // Steps are one-based. Missing or unsupported steps use the same fallback as a win without badges.
@@ -67,28 +77,26 @@ internal static class MissionEconomy
 
     internal static (long? XP, long? R, long? Medals)? PriceRows(string? rows, int difficulty, EconomyRules rules)
     {
-        if (MissionRows.Parse(rows, difficulty) is not { } parsed) return null;
-        return ScaleTotals(parsed.Counts, difficulty, parsed.Casualties,
-            parsed.Step is long key ? rules.Rows[key].M : null, rules);
+        if (MissionRows.Parse(rows, difficulty) is not { } done) return null;
+        var priced = done.Counts.Count > 0;
+        return (priced ? Scale(Experience(done, rules), difficulty, rules) : null, priced ? Scale(Requisition(done, difficulty, rules), difficulty, rules) : null,
+            done.Step is long key ? rules.Rows[key].M : null);
     }
 
-    static (long? XP, long? R, long? Medals)? ScaleTotals(Dictionary<long, decimal> seen, int difficulty,
-        long casualties, long? medals, EconomyRules rules)
+    static decimal Experience(MissionRows.Parsed done, EconomyRules rules) => done.Counts.Sum(row => rules.Rows[row.Key].X * row.Value);
+
+    // Casualties are deducted before difficulty scaling, never against pickups or saved balance. A penalty that takes the
+    // results screen's sum to 0 pays 0, as the screen shows. The screen counts a special objective once, without its
+    // difficulty, so its sum can be gone while the report's is not; paying the rest then breaks the screen's count.
+    static decimal Requisition(MissionRows.Parsed done, int difficulty, EconomyRules rules)
     {
-        decimal xp = 0, req = 0;
-        foreach (var (key, value) in seen.OrderBy(pair => pair.Key))
-        {
-            var rule = rules.Rows[key];
-            xp += rule.X * value;
-            req += rule.R * value;
-        }
-        if (seen.Count == 0 && medals == null) return null;
-        long? Scale(decimal v) => seen.Count == 0 ? null :
-            (long)decimal.Round(v * rules.Factors[difficulty], 0, MidpointRounding.AwayFromZero);
-        // Deduct casualties before difficulty scaling, never against pickups or saved balance.
-        long? net = Scale(Math.Max(0m, req - rules.CivilianPenalty * casualties));
-        return (Scale(xp), net, medals);
+        var penalty = (decimal)rules.CivilianPenalty * done.Casualties;
+        var shown = done.Counts.Sum(row => rules.Rows[row.Key].R * (Special(row.Key) ? row.Value / difficulty : row.Value));
+        return penalty > 0 && penalty >= shown ? 0 : done.Counts.Sum(row => rules.Rows[row.Key].R * row.Value) - penalty;
     }
+
+    static long Scale(decimal sum, int difficulty, EconomyRules rules) =>
+        (long)decimal.Round(sum * rules.Factors[difficulty], 0, MidpointRounding.AwayFromZero);
 
     internal static long Experience(int difficulty, bool success, int objectives) =>
         Experience(difficulty, success, objectives, EconomyRules.Hmo5);

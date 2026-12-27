@@ -25,6 +25,7 @@ internal static class MissionRows
         1265652808L or 658544424L or 2283307406L => 8,
         1039359204L or 3053361929L or 3532218295L => 9,
         2328168609L or 1544112617L or 3041491160L => 10,
+        1685923544L or 2814129186L or 2995790519L => 11,
         _ => -1
     };
 
@@ -35,15 +36,16 @@ internal static class MissionRows
 
     // Accept a single unambiguous operation step independently of XP and requisition.
     // Unknown facts are not prices. Never take amounts of currency from the network.
-    internal static Parsed? Parse(string? rows, int difficulty)
+    // A won mission always has rows that pay, so one without any is not usable; a lost one may have done nothing.
+    internal static Parsed? Parse(string? rows, int difficulty, bool success = true)
     {
-        if (rows == null || rows.Length > 8192 || difficulty is < 1 or > 10) return null;
+        if (rows == null || rows.Length > 8192 || difficulty is < 1 or > 11) return null;
         try
         {
             using var doc = JsonDocument.Parse(rows);
             var array = doc.RootElement;
             if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() > 64) return null;
-            return Collect(array, difficulty);
+            return Collect(array, difficulty) is var parsed && (!success || parsed.Counts.Count > 0 || parsed.Step != null) ? parsed : null;
         }
         catch (JsonException) { return null; }
     }
@@ -55,8 +57,8 @@ internal static class MissionRows
         return row.ValueKind == JsonValueKind.Object && row.TryGetProperty("id32", out var id) &&
             id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out key) &&
             row.TryGetProperty("amount", out var amount) && amount.ValueKind == JsonValueKind.Number &&
-            amount.TryGetDecimal(out value) && value is > 0 and <= 100 &&
-            (key != CivilianKilled || decimal.Truncate(value) == value);
+            amount.TryGetDecimal(out value) && value > 0 &&
+            (key == CivilianKilled ? decimal.Truncate(value) == value : value <= 100);
     }
 
     static bool ValidCount(long key, decimal value, int difficulty)
@@ -66,7 +68,7 @@ internal static class MissionRows
         return key is 1748229498L or 1449100876L || decimal.Truncate(value) == value;
     }
 
-    static Parsed? Collect(JsonElement array, int difficulty)
+    static Parsed Collect(JsonElement array, int difficulty)
     {
         var seen = new Dictionary<long, decimal>();
         var steps = new HashSet<long>();
@@ -76,12 +78,12 @@ internal static class MissionRows
             if (!ReadBadge(row, out var key, out var value)) continue;
             if (key == CivilianKilled)
             {
-                casualties = Math.Max(casualties, (long)value);
+                // Any count is charged: dropping a high one would cancel the penalty. The limit only keeps the sum in range.
+                casualties = Math.Max(casualties, (long)Math.Min(value, int.MaxValue));
                 continue;
             }
             AddBadge(key, value, difficulty, seen, steps);
         }
-        if (seen.Count == 0 && steps.Count != 1) return null;
         return new(seen, casualties, steps.Count == 1 ? steps.Single() : null);
     }
 
