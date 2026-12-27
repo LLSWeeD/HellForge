@@ -37,6 +37,7 @@ Put `hellforge-rewards.json` beside your mod's manifest, with only the values yo
   "format": 1,
   "rewards": {
     "prices": {
+      "eradicate": { "experience": 25, "requisition": 125 },
       "timeLeft": { "experience": 2 },
       "sideObjective": { "experience": 75, "requisition": 300 }
     },
@@ -109,7 +110,7 @@ To load after another mod, name it in your manifest's `loadAfter`
 
 ## Where to go next
 
-- `examples/mods/rewards-example` (in `app/sdk/examples/mods` once installed): a multiplier, medals, a price and the
-  penalty for kills.
+- `examples/mods/rewards-example` (in `app/sdk/examples/mods` once installed): a multiplier, medals, the price of a
+  mission type and of time left, and the penalty for kills.
 - [Stats mods](stats-mods.md): weapon and stratagem numbers, also without code.
 - [Debugging](debugging.md): where the launcher's and the backend's messages are.
