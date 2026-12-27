@@ -18,7 +18,7 @@ static class RewardRecoveryTests
         return ((long?,long?,long?)?)method.Invoke(null,new object[]{rows,difficulty});
     }
 
-    static readonly (int XP, int R, int Medals)[] Expected = [(350, 1838, 4), (455, 2223, 6), (501, 2308, 8)];
+    static readonly (int XP, int R, int Medals)[] Expected = [(394, 2056, 4), (455, 2222, 6), (500, 2308, 8)];
 
     static int RunMode(string root, JsonObject[] reports, string mode)
     {
@@ -68,7 +68,7 @@ static class RewardRecoveryTests
             var solo = RunMode(root, reports, "solo");
             var duo = RunMode(root, reports, "duo");
             Require(solo == 3 && duo == 3, $"incomplete D5 replay {solo}/{duo}");
-            Console.WriteLine("PASS D5 replay solo=3 duo=3 totals=1306/6369/18");
+            Console.WriteLine("PASS D5 replay solo=3 duo=3 totals=1349/6586/18");
             return 0;
         }
         catch (Exception error)
@@ -118,7 +118,7 @@ static class RewardRecoveryTests
             body["participants"]!.AsArray().Add(new JsonObject { ["platformAccountId"] = Guest.ToString() });
             h.Missions.Handle("/Operation/Mission/end", JsonSerializer.SerializeToElement(body));
             Require(PickupShareTests.Eventually(() => Volatile.Read(ref dropped) > 0), "lost ACK");
-            Require(Queue(h) != null && XP(g) == 350, "first credit");
+            Require(Queue(h) != null && XP(g) == Expected[0].XP, "first credit");
         });
         Connect(second, (h, g) =>
         {
@@ -133,7 +133,7 @@ static class RewardRecoveryTests
             var before = XP(g);
             h.Settlements.Retry(DateTime.UtcNow);
             Require(PickupShareTests.Eventually(() => Queue(h) == null), "original profile bound ACK");
-            Require(XP(g) == before && before == 350, "original credit lost or repeated");
+            Require(XP(g) == before && before == Expected[0].XP, "original credit lost or repeated");
         });
         Console.WriteLine("PASS retry across profiles: P2 0/no ACK/queue kept; P1 duplicate 0 + bound ACK");
     }
@@ -226,7 +226,7 @@ static class RewardRecoveryTests
             completed++;
             Console.WriteLine($"D5 duo={duo} #{completed} {dx}/{dr}/{dm} cumulative {x}/{r}/{medals}");
         }
-        Require((x, r, medals) == (1306, 6369, 18), "D5 totals");
+        Require((x, r, medals) == (1349, 6586, 18), "D5 totals");
         return completed;
     }
 
@@ -316,10 +316,11 @@ static class RewardRecoveryTests
             foreach (var k in new uint[]{0xBDA0B0B3,0xB7177842,0x154BD1BC,0x2C079C4A,0xF6CA6BFC})
             {
                 var rows = new JsonArray(new JsonObject { ["id32"]=k, ["amount"]=5 });
-                Require(CheckPrices(rows.ToJsonString(),5) is {XP:175,R:875,Medals:null},"special");
+                var (listXp, listR) = k is 0xB7177842 or 0xF6CA6BFC ? (20, 100) : (25, 125);
+                Require(CheckPrices(rows.ToJsonString(),5) == (listXp == 25 ? 219 : 175, listXp == 25 ? 1094 : 875, null),"special");
                 Require(LocalBackend.LoadStartupFixtures()["/Mission/RewardEntries"].GetProperty("badges").EnumerateArray()
-                    .Any(b=>b.GetProperty("id32").GetUInt32()==k && b.GetProperty("influence").GetInt32()==20 &&
-                    b.GetProperty("itemRewards")[0].GetProperty("amount").GetInt32()==100),"price list");
+                    .Any(b=>b.GetProperty("id32").GetUInt32()==k && b.GetProperty("influence").GetInt32()==listXp &&
+                    b.GetProperty("itemRewards")[0].GetProperty("amount").GetInt32()==listR),"price list");
             }
             foreach (var amounts in new[] { new[] {1,2,2}, new[] {2,2,1}, new[] {2,1,2} })
             {
@@ -505,15 +506,15 @@ static class RewardRecoveryTests
         var service = new MissionService(store);
         var fullId = Guid.NewGuid().ToString("D");
 
-        // Full D5 report: (100 + 3*20 + 40 + 86*1) * 1.75 = 500.5 -> 501;
+        // Full D5 report: (100 + 3*20 + 40 + 86*1) * 1.75 = 500.5 -> 500;
         // (500 + 3*150 + 200 + 86*4 - 7*25) * 1.75 = 2308.25 -> 2308; step 2320144617 pays 8.
         long xp0 = Experience(store), r0 = Held(store, MissionService.RequisitionMixId), m0 = Held(store, MissionService.MedalsMixId);
         var fullBody = Body(fullId, Badges((889185878, 1), (4283980414, 3), (185689788, 1), (1449100876, 86), (2183770126, 7), (2320144617, 1)));
         var fullReply = service.Handle("/Operation/Mission/end", JsonSerializer.SerializeToElement(fullBody)).Reply;
-        Require(fullReply["experience"]!.GetValue<long>() == 501, "full XP");
+        Require(fullReply["experience"]!.GetValue<long>() == 500, "full XP");
         Require(Reward(fullReply, MissionService.RequisitionMixId) == 2308, "full R");
         Require(Reward(fullReply, MissionService.MedalsMixId) == 8, "full medals");
-        Require(Experience(store) == xp0 + 501 && Held(store, MissionService.RequisitionMixId) == r0 + 2308 &&
+        Require(Experience(store) == xp0 + 500 && Held(store, MissionService.RequisitionMixId) == r0 + 2308 &&
             Held(store, MissionService.MedalsMixId) == m0 + 8, "full balance");
         Require(HasPaid(store, fullId), "full paid receipt");
 
@@ -535,10 +536,10 @@ static class RewardRecoveryTests
         var unknownBody = Body(unknownId, Badges((42424242, 99), (889185878, 1), (4283980414, 3), (185689788, 1),
             (1449100876, 86), (2183770126, 7), (2320144617, 1), (987654321, 1)));
         var unknownReply = service.Handle("/Operation/Mission/end", JsonSerializer.SerializeToElement(unknownBody)).Reply;
-        Require(unknownReply["experience"]!.GetValue<long>() == 501, "unknown-row XP");
+        Require(unknownReply["experience"]!.GetValue<long>() == 500, "unknown-row XP");
         Require(Reward(unknownReply, MissionService.RequisitionMixId) == 2308, "unknown-row R");
         Require(Reward(unknownReply, MissionService.MedalsMixId) == 8, "unknown-row medals");
-        Require(Experience(store) == xp0 + 501 && Held(store, MissionService.RequisitionMixId) == r0 + 2308 &&
+        Require(Experience(store) == xp0 + 500 && Held(store, MissionService.RequisitionMixId) == r0 + 2308 &&
             Held(store, MissionService.MedalsMixId) == m0 + 8, "unknown-row balance");
         Require(HasPaid(store, unknownId), "unknown-row paid receipt");
 
@@ -553,8 +554,11 @@ static class RewardRecoveryTests
             ("lost without a report", 7, false, null, 400, 0, 0),
             // A special objective is 100 on the results screen and 100 a level in the report: 23 kills (575) take the
             // screen's 432 to 0, so 0 is paid, not the report's 257 x 1.75. At 17 kills (425) the screen has 7 left.
-            ("won D5, more kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 23), (0xB7177842, 5), (3973473708, 2)), 347, 0, 6),
-            ("won D5, fewer kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 17), (0xB7177842, 5), (3973473708, 2)), 347, 712, 6),
+            ("won D5, more kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 23), (0xB7177842, 5), (3973473708, 2)), 346, 0, 6),
+            ("won D5, fewer kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 17), (0xB7177842, 5), (3973473708, 2)), 346, 712, 6),
+            // A blitz pays 25 and 125 a level, as the message in the mission says.
+            ("won D4, a blitz", 4, true, Badges((137631288, 1), (0x154BD1BC, 4), (1748229498, 1), (3973473708, 1), (1150782017, 1), (1449100876, 37)), 318, 1422, 3),
+            ("won D5, a blitz", 5, true, Badges((1495751876, 1), (0x154BD1BC, 5), (3973473708, 1), (1150782017, 2), (3900407341, 1), (1449100876, 11)), 326, 1696, 4),
             ("lost D7, a special objective part done", 7, false, Badges((0xB7177842, 3.5m), (2183770126, 2)), 175, 0, 0),
             ("won D11", 11, true, Badges((889185878, 1), (3973473708, 4), (2995790519, 1)), 1080, 4200, 20),
             ("lost D11", 11, false, Badges((1748229498, 1)), 300, 1200, 0)
@@ -567,7 +571,7 @@ static class RewardRecoveryTests
             Require(reply["experience"]!.GetValue<long>() == xp && Reward(reply, MissionService.RequisitionMixId) == req && Reward(reply, MissionService.MedalsMixId) == medals, name);
             Require(Experience(store) == xp0 + xp && Held(store, MissionService.RequisitionMixId) == r0 + req && Held(store, MissionService.MedalsMixId) == m0 + medals, name + " balance");
             var factor = reply["multipliers"]!.AsArray().SingleOrDefault()?["factor"]!.GetValue<decimal>();
-            Require(factor == (badges == null ? null : difficulty switch { 5 => 1.75m, 7 => 2.5m, _ => 6m }), name + " multiplier");
+            Require(factor == (badges == null ? null : difficulty switch { 4 => 1.5m, 5 => 1.75m, 7 => 2.5m, _ => 6m }), name + " multiplier");
         }
         var card = service.Handle("/Operation/Create", JsonSerializer.SerializeToElement(new { operations = new[] { new { id = 77, difficulty = 11, missions = new[] { 1, 2, 3 } } } })).Reply;
         Require(card["operations"]![0]!["rewards"]![0]!["amount"]!.GetValue<long>() == 14 + 17 + 20, "D11 operation medals");

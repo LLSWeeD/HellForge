@@ -95,8 +95,9 @@ internal static class MissionEconomy
         return penalty > 0 && penalty >= shown ? 0 : done.Counts.Sum(row => rules.Rows[row.Key].R * row.Value) - penalty;
     }
 
+    // The live game rounds a half to the even number: 150.5 pays 150, and 205.5 pays 206.
     static long Scale(decimal sum, int difficulty, EconomyRules rules) =>
-        (long)decimal.Round(sum * rules.Factors[difficulty], 0, MidpointRounding.AwayFromZero);
+        (long)decimal.Round(sum * rules.Factors[difficulty], 0, MidpointRounding.ToEven);
 
     internal static long Experience(int difficulty, bool success, int objectives) =>
         Experience(difficulty, success, objectives, EconomyRules.Hmo5);

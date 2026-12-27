@@ -24,12 +24,13 @@ internal sealed record EconomyRules
     internal ImmutableArray<decimal> Factors { get; init; } = [0m,1m,1m,1.25m,1.5m,1.75m,2m,2.5m,3m,3.5m,4m,6m];
     static Dictionary<long, (int X, int R, int D, int M)> Defaults() => new()
     {
-        // Special objective amounts already include difficulty times completion.
-        // Provisional rates until separate reference payouts are available.
-        [0xBDA0B0B3L] = (20,100,0,0),
+        // A special objective's amount is the difficulty times how much of it was done, so these are prices for a level.
+        // From live missions: the Terminid Control System's (0xBDA0B0B3, also Repel Invasion Fleet's), Exterminate's (0xB7177842),
+        // a blitz's (0x154BD1BC) and Retrieve Essential Personnel's (0x2C079C4A). The last one (Collect Samples) is provisional.
+        [0xBDA0B0B3L] = (25,125,0,0),
         [0xB7177842L] = (20,100,0,0),
-        [0x154BD1BCL] = (20,100,0,0),
-        [0x2C079C4AL] = (20,100,0,0),
+        [0x154BD1BCL] = (25,125,0,0),
+        [0x2C079C4AL] = (25,125,0,0),
         [0xF6CA6BFCL] = (20,100,0,0),
         [1449100876L] = (1,4,0,0),
         [3973473708L] = (20,50,0,0),
