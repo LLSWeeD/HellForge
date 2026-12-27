@@ -128,3 +128,4 @@ still gets their own ([how it works](multiplayer-in-game.md#mission-results-in-c
 ## See what a mission paid
 
 Each session's `backend/mission-rewards.log` says whose values count, then what each mission paid.
+A line that cannot be written never stops the reward: the next one says how many are missing.
