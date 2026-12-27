@@ -552,14 +552,13 @@ static class RewardRecoveryTests
             ("lost, more kills than pay", 7, false, Badges((1748229498, 1), (2183770126, 20)), 125, 0, 0),
             ("lost with nothing done", 7, false, Badges((42424242, 3)), 0, 0, 0),
             ("lost without a report", 7, false, null, 400, 0, 0),
-            // A special objective is 100 on the results screen and 100 a level in the report: 23 kills (575) take the
-            // screen's 432 to 0, so 0 is paid, not the report's 257 x 1.75. At 17 kills (425) the screen has 7 left.
-            ("won D5, more kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 23), (0xB7177842, 5), (3973473708, 2)), 346, 0, 6),
-            ("won D5, fewer kills than the screen's pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 17), (0xB7177842, 5), (3973473708, 2)), 346, 712, 6),
+            // Exterminate is 100 a level, so this mission has 832 before the kills: 34 of them (850) take it to 0, 33 leave 7.
+            ("won D5, more kills than pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 34), (0xB7177842, 5), (3973473708, 2)), 346, 0, 6),
+            ("won D5, fewer kills than pay", 5, true, Badges((280848384, 1), (1449100876, 58), (2183770126, 33), (0xB7177842, 5), (3973473708, 2)), 346, 12, 6),
             // A blitz pays 25 and 125 a level, as the message in the mission says.
             ("won D4, a blitz", 4, true, Badges((137631288, 1), (0x154BD1BC, 4), (1748229498, 1), (3973473708, 1), (1150782017, 1), (1449100876, 37)), 318, 1422, 3),
             ("won D5, a blitz", 5, true, Badges((1495751876, 1), (0x154BD1BC, 5), (3973473708, 1), (1150782017, 2), (3900407341, 1), (1449100876, 11)), 326, 1696, 4),
-            ("lost D7, a special objective part done", 7, false, Badges((0xB7177842, 3.5m), (2183770126, 2)), 175, 0, 0),
+            ("lost D7, a special objective part done", 7, false, Badges((0xB7177842, 3.5m), (2183770126, 2)), 175, 750, 0),
             ("won D11", 11, true, Badges((889185878, 1), (3973473708, 4), (2995790519, 1)), 1080, 4200, 20),
             ("lost D11", 11, false, Badges((1748229498, 1)), 300, 1200, 0)
         })
