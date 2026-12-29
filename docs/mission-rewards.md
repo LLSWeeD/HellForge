@@ -62,7 +62,8 @@ light, three medium, two heavy, one mega) adds up to 540 XP and 2,560 requisitio
 requisition.
 
 - Your weapon earns the same XP as you do. Samples are paid as you collect them.
-- A lost mission still pays for what the squad did, without medals or the time bonus. `lostMissionPercent` lowers that.
+- A lost mission still pays for what the squad did, without medals. Time left counts only when the game reports it.
+  `lostMissionPercent` lowers that.
 - Killing civilians and SEAF soldiers can take all of a mission's requisition, but nothing you already have. The game
   shows the penalty as it happens and on the results screen, before the multiplier. At 0 it shows nothing.
   A mission's requisition never goes below 0, and its XP and medals stay.
