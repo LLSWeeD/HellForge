@@ -55,6 +55,8 @@ On `dev`, since 0.5.0-beta.
   requisition pays. Default Pickups pays HellForge's own amounts, and mods can change them with the `pickups` part of
   `hellforge-rewards.json`. Custom Pickups pays your own. How often each amount comes stays as it is
   ([mission-pickups.md](docs/mission-pickups.md)).
+- **High-Value Pickups pay.** Extracting with a Mutated Egg or Confidential Data paid nothing. It now pays every player in
+  the squad 4 rare and 2 super samples, and the results screen shows them. Mission Pickups can change the amounts.
 - **Everyone sees their own pickup amounts.** When anyone in the lobby picks a pile up, each player's game shows the amount
   that player is paid, not the amount of the one who picked it up.
 - **Mods can add boosters (SDK 21).** `add_booster` puts a booster of the mod's own in the loadout's booster picker,
