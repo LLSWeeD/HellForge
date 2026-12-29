@@ -316,6 +316,8 @@ yet, whom the game's own check passes over. The list has no empty places, so nob
 - **Backup.** From the third time on it also sends the same message over the mod channel, in parts. The machine that
   asked takes it only then, and never one older than it already has. It checks the message against its declaration and
   hands it to the game's own receiver.
+- **Take.** A game can go on sending other weapons than it says its player carries. Once the same ones have come twice
+  in a row, their record is taken as it is.
 - **Wait.** The mission's loading waits for the records: 10 seconds more at most, and no later than 30 seconds after the
   launch. Then it starts anyway. The game's own "not yet" is never overruled.
 - **Late.** A game goes on asking for a record that was still wrong then, until 2 minutes after the launch. One that

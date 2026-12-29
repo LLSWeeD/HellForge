@@ -314,6 +314,26 @@ static void LaunchRecordsFixture(void)
     LrTestState(HF_STATE_PREPARE_MISSION);
     assert(LrCheckDetour() == 1);
 
+    /* two records that differ from each other too: neither is taken, until one comes twice in a row */
+    LrTestSet(1, LR_TEST_FRIEND, 0x99, 1);
+    LrTestLaunch();
+    LrTestTicks(1200);
+    LrTestState(HF_STATE_PREPARE_MISSION);
+    LaunchRecordsReceived(LR_TEST_FRIEND, list, LR_ENTRIES);
+    LrTestTicks(100);
+    LrTestSet(1, LR_TEST_FRIEND, 0x88, 1);
+    LaunchRecordsReceived(LR_TEST_FRIEND, list, LR_ENTRIES);
+    LrTestTicks(100);
+    assert(LrCheckDetour() == 0);
+    LaunchRecordsReceived(LR_TEST_FRIEND, list, LR_ENTRIES);
+    LrTestTicks(100);
+    /* they say other weapons now: the record is wrong again */
+    LrTestSays(LR_TEST_FRIEND, 0x77);
+    LrTestTicks(100);
+    assert(LrCheckDetour() == 0);
+    for (int i = 0; i < 2; i++) { LaunchRecordsReceived(LR_TEST_FRIEND, list, LR_ENTRIES); LrTestTicks(100); }
+    assert(LrCheckDetour() == 1);
+
     /* other stratagems: asked for once, nothing waits */
     LrTestSet(1, LR_TEST_FRIEND, 0x11, 1);
     LrTestRecord(1)[LR_LOADOUT + LR_STRATAGEMS] = 0x77;

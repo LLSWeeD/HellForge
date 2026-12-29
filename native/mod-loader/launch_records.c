@@ -91,6 +91,7 @@ typedef struct LrPerson
     LrCarried carries;           /* what their game says, once saidAt is set */
     ULONGLONG saidAt, askedAt, givenAt;
     uint32_t asks, arrived;      /* asked for since the launch; their records that came since the first */
+    uint32_t looked, same, sent[3]; /* arrived when last looked at, how often in a row with the same other weapons, and which */
     int what, accepted, stratagemsAsked, late;
     uint32_t number, parts, have; /* the message in parts: its number, how many, which (bits) */
     uint32_t used;               /* the number of the last one handed to the game */
@@ -433,6 +434,7 @@ static void LrRead(const LrLetter* letter)
         LrCarried carries;
         memcpy(&carries, body, sizeof carries);
         if (carries.count > LR_KEPT_STRATAGEMS) return;
+        if (memcmp(carries.weapon, person->carries.weapon, sizeof carries.weapon)) person->accepted = person->same = 0; /* other weapons now: what was taken as it is was for the old ones */
         person->carries = carries;
         person->saidAt = LrNow();
     }
@@ -458,11 +460,22 @@ static int LrSwapping(ULONGLONG now)
     return now - g_lrAt < LR_SWAPS_MS && records != 0 && !SafeRead(records + LR_SWAPS, &swaps, 4) && swaps != 0;
 }
 
+/* A record of other weapons that came after they were asked for: whether the one before it had the same. */
+static int LrSentAgain(LrPerson* person)
+{
+    LrCarried here;
+    if (person->asks == 0 || person->arrived == person->looked || !LrCarriedOf(LrFind(person->id), &here)) return 0;
+    person->looked = person->arrived;
+    if (person->same == 0 || memcmp(person->sent, here.weapon, sizeof here.weapon)) person->same = 0;
+    memcpy(person->sent, here.weapon, sizeof here.weapon);
+    return ++person->same >= 2;
+}
+
 static void LrAsk(LrPerson* person, ULONGLONG now, const char* what)
 {
     int backup = person->asks >= LR_BACKUP_ASKS;
     if (person->askedAt && now - person->askedAt < (person->asks < 30 ? LR_EVERY_MS : 5 * LR_EVERY_MS)) return;
-    if (person->asks == 0) person->arrived = 0;
+    if (person->asks == 0) person->arrived = person->looked = person->same = 0;
     person->askedAt = now;
     person->asks++;
     int posted = LrPost(person->id, LR_ASK, (uint8_t)backup, 1, 0, NULL, 0);
@@ -477,8 +490,8 @@ static void LrJudge(LrPerson* person, ULONGLONG now)
     if (person->saidAt == 0) return; /* their HellForge does not say, or not yet */
     int was = person->what, what = LrLook(person);
     if (what == LR_NOT_SYNCED && now - g_lrAt < LR_UNSYNCED_MS) return;
-    /* asked, their own game sent these weapons more than once: it is what they say that is off */
-    if (what == LR_OTHER_GUN && !person->accepted && person->asks && person->arrived >= 2)
+    /* asked, their own game sent these weapons twice in a row: it is what they say that is off */
+    if (what == LR_OTHER_GUN && !person->accepted && LrSentAgain(person))
     {
         person->accepted = 1;
         Note("player records: player ...%05u's game sent the same weapons again; their record is taken as it is", (unsigned)(person->id % 100000u));
