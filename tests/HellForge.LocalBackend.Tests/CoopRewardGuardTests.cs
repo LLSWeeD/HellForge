@@ -22,6 +22,7 @@ static class CoopRewardGuardTests
         Missions(Path.Combine(root, "guard-not-friends"), friends: false, check);
         Pickups(Path.Combine(root, "guard-pickups"), check);
         BackupFails(Path.Combine(root, "guard-no-backup"), check);
+        BackupLater(Path.Combine(root, "guard-later-backup"), check);
         Console.WriteLine("PASS co-op reward guard: one backup a lobby and its restore, five minutes between a stranger's missions, no limit for friends or piles");
     }
 
@@ -31,6 +32,7 @@ static class CoopRewardGuardTests
         public readonly Machine Host, Guest;
         public readonly string GuestFolder;
         public DateTime Now = new(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
+        public volatile bool NoProfile;
         DateTime retry = DateTime.UtcNow;
         int lobbies;
         string? joined;
@@ -42,7 +44,7 @@ static class CoopRewardGuardTests
             GuestFolder = Path.Combine(root, "guest");
             Host = new Machine(network, CoopRewardGuardTests.Host, Log, Path.Combine(root, "host"));
             Guest = new Machine(network, CoopRewardGuardTests.Guest, Log, GuestFolder);
-            var guard = new CoopRewardGuard(Guest.Link, Guest.Lobby, () => Guest.Store, Log.Enqueue, () => Now);
+            var guard = new CoopRewardGuard(Guest.Link, Guest.Lobby, () => NoProfile ? null : Guest.Store, Log.Enqueue, () => Now);
             Guest.Settlements.Guard = guard;
             // the guest's pickups through a guarded share of its own, in place of the machine's
             var relay = new PickupRelay();
@@ -149,5 +151,21 @@ static class CoopRewardGuardTests
         File.Delete(blocker);
         var next = lobby.End();
         check(PickupShareTests.Eventually(() => lobby.Logged(next + ": acknowledged")) && lobby.Backups.Count == 1, "The backup was not made at the next reward.");
+    }
+
+    // No profile to copy at a lobby's first reward: the reward is let through, and the backup is made at the next one.
+    static void BackupLater(string root, Action<bool, string> check)
+    {
+        using var lobby = new Lobby(root, friends: true, check);
+        bool Paid(int pile)
+        {
+            lobby.Host.PickUp("later", RequisitionActivity, pile, Host, Guest);
+            return PickupShareTests.Eventually(() => lobby.Log.Count(l => l.Contains("Pickup: credited pile")) == pile);
+        }
+        lobby.NoProfile = true;
+        check(Paid(1) && lobby.Backups.Count == 0, "A reward waited for a profile to back up.");
+        lobby.NoProfile = false;
+        check(Paid(2) && lobby.Backups.Count == 1, "The backup was not made once there was a profile.");
+        check(Paid(3) && lobby.Backups.Count == 1, "One lobby has more than one backup.");
     }
 }

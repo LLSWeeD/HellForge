@@ -48,14 +48,16 @@ public sealed class CoopRewardGuard(IPeerTransport transport, LobbyService lobby
         return true;
     }
 
-    // A backup that fails is logged and tried again at the next reward; the reward is still paid.
+    // A backup that fails is logged, and one with no profile to copy yet is not; either is tried again at the next reward, and
+    // the reward is still paid.
     void BackUp(ulong peer)
     {
         if (lobby.SharedLobby(peer) is not { } id || backedUp.Contains(id)) return;
         try
         {
-            if (profile()?.BackUp(ProfileBackups.CoopRewards) is { } path) log($"Profile backed up before this lobby's first co-op reward: {Path.GetFileName(path)}.");
+            if (profile()?.BackUp(ProfileBackups.CoopRewards) is not { } path) return;
             backedUp.Add(id);
+            log($"Profile backed up before this lobby's first co-op reward: {Path.GetFileName(path)}.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
