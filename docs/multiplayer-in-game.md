@@ -117,7 +117,8 @@ profiles too and survives a reload:
 - The host credits itself when listed, and passes a joiner's on to the other participants in its lobby.
 - A backend takes it only from a machine in a lobby with it (the host it joined, or a member of its own) that names
   itself among the participants.
-- It works out the amount from the pile itself (`MissionService.Rewards`) and pays a pile once.
+- It works out the amount from the pile itself (`MissionService.Rewards`) and this player's
+  [Mission Pickups](mission-pickups.md), and pays a pile once.
   `ProfileStore.ApplyPickup` saves the receipt with the item (`progression.paidPiles`, "mission/pile", the last 256).
   So a relayed copy, a retried request or a restart adds nothing.
 
@@ -130,7 +131,8 @@ count them in its own totals until the next login.
 
 So once a joiner's backend has paid, it tells its own game what its player earned (live pipe line `payout`,
 `OwnResults.cs`). The mod loader then puts those numbers in the host's result as it arrives
-(`native/mod-loader/mission_payout.c`). The samples stay, as the squad shares them.
+(`native/mod-loader/mission_payout.c`). The samples stay, as the squad shares them:
+those picked up one by one and those of a High-Value Pickup.
 
 - **Waiting.** A result that comes before the line waits for it, for up to 3 seconds. The results screen waits up to 10
   seconds for a result by itself.

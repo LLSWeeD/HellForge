@@ -38,6 +38,9 @@ public sealed class MissionService
 
     readonly PickupRelay? pickups;
     readonly MissionRewardRelay? settlements;
+    // The player's pile amounts (Settings > Mission Pickups); the defaults without it.
+    public MissionPickupSource? PickupSettings { get; init; }
+    MissionPickupTable PickupTable => PickupSettings?.Current ?? new MissionPickupTable();
 
     // This session's mod weapons, set by LocalBackend: their packages earn too.
     public RegisteredItems? Registered { get; init; }
@@ -113,13 +116,17 @@ public sealed class MissionService
     public const uint ForgeCreditsActivity = 0x7F8FCE26, MedalsActivity = 0x0A2ECD4E, RequisitionActivity = 0x7549A744;
     // What a pile pays: the item the profile holds (medals as MedalsMixId), the one the reply names (medals as the reward
     // item MedalRewardMixId, which the client turns into its medals) and the amount; null for another activity.
-    static (uint Held, uint Shown, long Amount)? PileOf(uint activity, long pile) => activity switch
+    (uint Held, uint Shown, long Amount)? PileOf(uint activity, long pile) => activity switch
     {
-        ForgeCreditsActivity => (PaidContentSet.ForgeCreditsWallet, PaidContentSet.ForgeCreditsWallet, Rewards.ForgeCredits(pile)),
-        MedalsActivity => (MedalsMixId, MedalRewardMixId, Rewards.MedalPickup(pile)),
-        RequisitionActivity => (RequisitionMixId, RequisitionMixId, Rewards.RequisitionPickup(pile)),
+        ForgeCreditsActivity => (PaidContentSet.ForgeCreditsWallet, PaidContentSet.ForgeCreditsWallet, Rewards.ForgeCredits(pile, PickupTable)),
+        MedalsActivity => (MedalsMixId, MedalRewardMixId, Rewards.MedalPickup(pile, PickupTable)),
+        RequisitionActivity => (RequisitionMixId, RequisitionMixId, Rewards.RequisitionPickup(pile, PickupTable)),
         _ => null
     };
+
+    // For the pickups log: which machine's amount paid a pile, which a player compares with what the game shows.
+    void NotePile(uint activity, long pile, long amount, string how) =>
+        PickupSettings?.Note($"{(activity == ForgeCreditsActivity ? "Forge Credits" : activity == MedalsActivity ? "Medals" : "Requisition")} pile {pile}: this machine's amount {amount} paid ({how}).");
 
     // A pickup: every participant gets the same amount, as on the live game. This profile is credited here, once per pile
     // (ProfileStore.ApplyPickup), and the other participants' backends through multiplayer (PickupRelay); the reply names
@@ -133,6 +140,7 @@ public sealed class MissionService
         if (PileOf((uint)activity, pile) is not { } paid || !profile.ApplyPickup(mission, pile, paid.Held, paid.Amount))
             return new JsonObject { ["rewards"] = rewards };
         var accounts = Participants(body);
+        NotePile((uint)activity, pile, paid.Amount, $"this game picked it up; the reply names it for {accounts.Count}");
         foreach (var account in accounts)
             rewards.Add((JsonNode)new JsonObject
             {
@@ -156,9 +164,13 @@ public sealed class MissionService
         return accounts;
     }
 
-    // A pile a friend's backend paid: this profile gets the same amount, worked out here from the pile, once.
-    bool Credit(PickupRelay.Pickup pickup) =>
-        PileOf(pickup.Activity, pickup.Pile) is { } paid && profile.ApplyPickup(pickup.Mission, pickup.Pile, paid.Held, paid.Amount);
+    // A pile a friend's backend paid: this profile gets the amount worked out here from the pile and this player's amounts, once.
+    bool Credit(PickupRelay.Pickup pickup)
+    {
+        if (PileOf(pickup.Activity, pickup.Pile) is not { } paid || !profile.ApplyPickup(pickup.Mission, pickup.Pile, paid.Held, paid.Amount)) return false;
+        NotePile(pickup.Activity, pickup.Pile, paid.Amount, "another player's game picked it up");
+        return true;
+    }
 
     JsonObject Create(JsonElement body)
     {
@@ -254,7 +266,7 @@ public sealed class MissionService
         var economy = MissionEconomy.Calculate(facts, Rules);
         var experience = economy.XP;
         var looted = SumItems(body, "lootedItems");
-        var heavy = SumItems(body, "heavyLootedItems");
+        var (heavy, heavyRewards) = CarriedOut(body);
         var requisition = economy.Requisition;
         var medals = economy.Medals;
         var grants = CombineGrants(looted, heavy, requisition, medals);
@@ -299,6 +311,7 @@ public sealed class MissionService
         {
             experience = 0;
             looted.Clear();
+            heavyRewards.Clear();
             rewards.Clear();
         }
         return new JsonObject
@@ -307,9 +320,7 @@ public sealed class MissionService
             ["missionId"] = missionId ?? "", ["experience"] = experience, ["multipliers"] = paid && Effect(difficulty, economy) is > 0 and var effect ? new JsonArray(new JsonObject { ["id32"]=effect, ["factor"]=economy.Factor, ["influenceFactor"]=economy.Factor }) : new JsonArray(),
             ["badges"] = new JsonArray(), ["campaignWon"] = false, ["impact"] = 0, ["othersImpactPlanet"] = 0,
             ["othersImpactCommunityTarget"] = 0, ["othersImpactPlanetEvent"] = 0, ["progressionPackageUpdates"] = updates,
-            // Heavy loot is granted above, but its reply list wants {id32, rewards: [...]} per heavy item (parser 0x105e6b0;
-            // {mixId, amount} there made the client refuse the whole reply), and which id32 is not known yet.
-            ["lootedItemRewards"] = Items(looted), ["lootedHeavyItemRewards"] = new JsonArray(),
+            ["lootedItemRewards"] = Items(looted), ["lootedHeavyItemRewards"] = heavyRewards,
             ["rewards"] = rewards,
             ["repeatingPlayer"] = false
         };
@@ -371,20 +382,13 @@ public sealed class MissionService
         public static long Experience(int difficulty, bool success, int objectives) =>
             MissionEconomy.Experience(difficulty, success, objectives);
 
-        // A Forge Credits pile: the live game's amounts are the server's (the client sends none), so HellForge's own: mostly 10,
-        // sometimes 20, 50 or 100, the same for a pile wherever it is asked (its objectId).
-        public static long ForgeCredits(long pile) => ((uint)(unchecked((ulong)pile * 0x9E3779B97F4A7C15UL) >> 32) % 100) switch
-        {
-            < 75 => 10,
-            < 92 => 20,
-            < 98 => 50,
-            _ => 100
-        };
-
-        // A medal pickup: mostly 1, sometimes 2, now and then 5; requisition slips: 50, 100 or 200 the same way. Per pile, as
-        // ForgeCredits.
-        public static long MedalPickup(long pile) => Bucket(pile) switch { < 75 => 1, < 95 => 2, _ => 5 };
-        public static long RequisitionPickup(long pile) => Bucket(pile) switch { < 75 => 50, < 95 => 100, _ => 200 };
+        // A pile's amount: the live game's are the server's (the client sends none), so HellForge's own. Which of its kind's
+        // amounts a pile pays is fixed by its id (objectId), the same wherever it is asked; Forge Credits are mostly the first
+        // of four, medals and requisition slips the first of three (MissionPickupTable has the odds and the amounts).
+        public static long ForgeCredits(long pile, MissionPickupTable? table = null) => Pays(PickupKind.ForgeCredits, pile, table);
+        public static long MedalPickup(long pile, MissionPickupTable? table = null) => Pays(PickupKind.Medals, pile, table);
+        public static long RequisitionPickup(long pile, MissionPickupTable? table = null) => Pays(PickupKind.Requisition, pile, table);
+        static long Pays(PickupKind kind, long pile, MissionPickupTable? table) => (table ?? new MissionPickupTable()).Pays(kind, Bucket(pile));
         static uint Bucket(long pile) => (uint)(unchecked((ulong)pile * 0x9E3779B97F4A7C15UL) >> 32) % 100;
 
         // Level 11 is a mod's (native/mod-loader/difficulty.c, HfDifficulty).
@@ -406,7 +410,44 @@ public sealed class MissionService
 
     // What a report's loot may hold: the three sample kinds, requisition and medals. Super Credits found on a map are a
     // premium currency, and Forge Credits come from their piles (Activity), so neither is loot.
-    static readonly HashSet<uint> Looted = [0xEDF6EAF5, 0xB1ED1C41, 0xDAC0E9DB, RequisitionMixId, MedalsMixId];
+    static readonly uint[] SampleMixIds = [0xEDF6EAF5, 0xB1ED1C41, 0xDAC0E9DB];
+    static readonly HashSet<uint> Looted = [.. SampleMixIds, RequisitionMixId, MedalsMixId];
+
+    // The High-Value Pickups, which a player carries and extracts with, by the id32 the report's heavyLootedItems has: a plain
+    // number for each one carried out, picked by the enemy (0x11e9e90). A third id, 0xE8A4600A, has no item in this
+    // build, so nothing is paid for it (0x11f3210).
+    static readonly Dictionary<uint, string> HighValueItems = new() { [0xFF13E111] = "Mutated Egg", [0x90BFB6A6] = "Confidential Data" };
+
+    // What they are worth, by this player's amounts, and the reply's list of it: {id32, rewards: [{mixId, amount}]} (parser
+    // 0x105f270; any other shape makes the client refuse the whole reply). The client adds and shows them for the whole squad.
+    (Dictionary<uint, long> Items, JsonArray Rewards) CarriedOut(JsonElement body)
+    {
+        var (items, rewards) = (new Dictionary<uint, long>(), new JsonArray());
+        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("heavyLootedItems", out var list) || list.ValueKind != JsonValueKind.Array) return (items, rewards);
+        // Keep the numeric ids a uint can hold (a signed int32 may stand for a high id); a zero slot or a value past the
+        // range is dropped, not truncated onto a real id. The first four of what remains, as the client sends up to four.
+        var carried = list.EnumerateArray()
+            .Where(i => i.ValueKind == JsonValueKind.Number && i.TryGetInt64(out var id) && id != 0 && id >= int.MinValue && id <= uint.MaxValue)
+            .Take(4).Select(i => unchecked((uint)i.GetInt64()));
+        foreach (var item in carried.GroupBy(id => id))
+        {
+            if (!HighValueItems.TryGetValue(item.Key, out var name))
+            {
+                PickupSettings?.Note($"An item carried out of the mission, 0x{item.Key:X8}, is not one HellForge knows: nothing paid for it.");
+                continue;
+            }
+            var (table, worth) = (PickupTable, new JsonArray());
+            foreach (var kind in Enum.GetValues<SampleKind>())
+            {
+                if (table.Samples(kind) * item.LongCount() is not (> 0 and var amount)) continue;
+                items[SampleMixIds[(int)kind]] = items.GetValueOrDefault(SampleMixIds[(int)kind]) + amount;
+                worth.Add((JsonNode)new JsonObject { ["mixId"] = SampleMixIds[(int)kind], ["amount"] = amount });
+            }
+            PickupSettings?.Note($"{name}, {item.Count()} carried out: {table.Samples(SampleKind.Common)} common, {table.Samples(SampleKind.Rare)} rare and {table.Samples(SampleKind.Super)} super samples each, for everyone.");
+            if (worth.Count > 0) rewards.Add((JsonNode)new JsonObject { ["id32"] = item.Key, ["rewards"] = worth });
+        }
+        return (items, rewards);
+    }
 
     static Dictionary<uint, long> SumItems(JsonElement body, string key)
     {

@@ -65,8 +65,9 @@ public sealed class MissionRewardRelay
             !body.TryGetProperty("participants", out var players) || players.ValueKind != JsonValueKind.Array ||
             players.GetArrayLength() is < 2 or > 16) return [];
         var roster = Listed(players, mission);
-        var result = new Result(mission, difficulty, success, Math.Min(objectives, 20),
-            grants.GetValueOrDefault(Result.CommonId), grants.GetValueOrDefault(Result.RareId), grants.GetValueOrDefault(Result.SuperId), Rows: rows);
+        // no more samples than a profile holds: a result over that is refused whole (Valid)
+        var result = new Result(mission, difficulty, success, Math.Min(objectives, 20), Math.Min(grants.GetValueOrDefault(Result.CommonId), 500),
+            Math.Min(grants.GetValueOrDefault(Result.RareId), 250), Math.Min(grants.GetValueOrDefault(Result.SuperId), 100), Rows: rows);
         if (!roster.ContainsKey(host) || !result.Valid)
         {
             Log?.Invoke($"Mission reward {mission}: nobody else is paid ({(result.Valid ? "this player is not in the report" : "the report's result is out of range")})");
