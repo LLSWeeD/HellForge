@@ -822,6 +822,7 @@ try
     results.Add(new { mode = "mission-pickups", outcome = "passed" });
     Console.WriteLine("PASS mission pickups: a pile pays this machine's own amounts (every amount of every kind), the picking game's backend answers its own, a joiner's profile is credited from its own table, the file is read again when it changes, a broken file pays the defaults; a High-Value Pickup pays the whole squad the host's samples");
     RecordGuardTests.Run(root, Check);
+    CoopRewardGuardTests.Run(root, Check);
     await DirectoryTests.Run(root, Check);
     results.Add(new { mode = "directory", outcome = "passed" });
     Console.WriteLine("PASS lobby directory: the map's filter, listing values, publishing rules, search and records, edited stats, blocked and unjoinable mods, hostile listings, the listing switch, strangers");
