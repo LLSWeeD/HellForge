@@ -18,6 +18,8 @@ public sealed class MissionRewardShare
     public const string LegacyAckType = "mission.received.v1";
     public const string ProfileHelloType = "coop.profile.v1";
     public const string ProfileAckType = "coop.profile.ack.v1";
+    // Backs the profile up and spaces out what hosts who are not Steam friends pay; null takes every result.
+    public CoopRewardGuard? Guard { get; set; }
     static readonly TimeSpan HelloRetryInterval = TimeSpan.FromSeconds(5);
     long nextRetry;
     readonly IPeerTransport transport;
@@ -523,7 +525,9 @@ public sealed class MissionRewardShare
             return;
         }
         List<WeaponMastery.Earned> updates = [];
-        if (relay.Credit?.Invoke(transport.LocalId, result, updates) is not bool paid) return;
+        // Limited as it is paid, not as it is held, so the log has it once.
+        bool? Credit() => relay.Credit?.Invoke(transport.LocalId, Guard?.Limited(peer, result) ?? result, updates);
+        if ((Guard == null ? Credit() : Guard.Mission(peer, result.Mission, Credit)) is not bool paid) return;
         SendMasteryDisplay(peer, frame, result, paid, updates);
         Deliver(peer, new Frame(AckType).Add(result.Mission).Add(localProfileId).Encode());
         log($"Mission reward {result.Mission}: {(paid ? "credited" : "not credited")}");
