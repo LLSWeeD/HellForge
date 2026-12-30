@@ -29,10 +29,33 @@ On `dev`, since 0.5.0-beta.
   even if the copy's numeric ID changes.
 - **Item presets in the F8 editor (#610).** Save and reuse applied stat edits for individual items without replacing your
   other items' settings.
+- **Everyone in your lobby is paid for the mission.** When the host finishes a mission, each player's own profile gets XP,
+  medals, requisition, samples and weapon XP. A player who was cut off as the mission ended is paid once they join again:
+  a Steam friend within 30 days, anyone else within an hour.
+- **Missions pay as the live game does.** XP and requisition come from what the squad did: objectives, outposts, time left
+  and Helldivers extracted, times the difficulty. Medals grow with each mission of an operation. Each civilian or SEAF
+  soldier killed costs 25 requisition, which the game shows, and a mission's requisition never goes below 0. A lost mission
+  pays for what was done, without medals.
+- **Search and Destroy, Eradicate, Repel Invasion and Rescue missions pay by difficulty.** Their main objective pays its
+  price for each level, as the game's message in the mission says, and the results screen counts it the same way. The live
+  game's results screen counts it once.
+- **Mission rewards you can set.** Settings has a new Mission Rewards section. Default Helldivers II Rewards pays what the
+  live game pays, and mods can change it. Custom Helldivers II Rewards pays your own XP, requisition and medals, with a
+  multiplier for each difficulty ([mission-rewards.md](docs/mission-rewards.md)).
+- **Everyone sees their own rewards on the results screen.** After a mission in your lobby each player's game shows what that
+  player earned, not the host's numbers.
 - **Super Earth is playable.** Its seven mega cities now offer missions at every difficulty, as in the live war's
   Battle for Super Earth. Super Earth stays Super Earth's: an enemy attacks it. In All planets open the Illuminate
   attack. In Custom planets you can give Super Earth any enemy, with that enemy's subfactions and surges, like any
   other planet. The HellForge war and the live war stay as their servers send them.
+- **Mission pickups you can set.** Settings has a new Mission Pickups section for what a pile of Forge Credits, medals or
+  requisition pays. Default Pickups pays HellForge's own amounts, and mods can change them with the `pickups` part of
+  `hellforge-rewards.json`. Custom Pickups pays your own. How often each amount comes stays as it is
+  ([mission-pickups.md](docs/mission-pickups.md)).
+- **High-Value Pickups pay.** Extracting with a Mutated Egg or Confidential Data paid nothing. It now pays every player in
+  the squad 4 rare and 2 super samples, and the results screen shows them. Mission Pickups can change the amounts.
+- **Everyone sees their own pickup amounts.** When anyone in the lobby picks a pile up, each player's game shows the amount
+  that player is paid, not the amount of the one who picked it up.
 - **Mods can add boosters (SDK 21).** `add_booster` puts a booster of the mod's own in the loadout's booster picker,
   with its own name, description and icon. Its effect is the mod's code (`booster_active` says when the mission has it)
   or its base booster's. All mods share 10 boosters. `examples/mods/booster-example` adds two
@@ -184,6 +207,10 @@ On `dev`, since 0.5.0-beta.
 
 ### For mod makers
 
+- **Mods can change mission rewards.** `hellforge-rewards.json` sets any of the values a mission pays by: prices,
+  difficulty multipliers, medals, the penalty for killing civilians and SEAF soldiers, and a lost mission's share. No
+  code is needed. A player's own values are never changed. `examples/mods/rewards-example` changes a few
+  ([mission rewards](docs/modding/rewards.md)).
 - **Copied projectiles can have display titles (#617).** Set `HfProjectile.title` to label your copy for tools without
   changing its identity or what fires it.
 - **Mod-owned editor settings (#617).** Authors can offer typed local settings and named choices on an existing Browse
